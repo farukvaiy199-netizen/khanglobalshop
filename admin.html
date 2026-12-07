@@ -737,6 +737,11 @@ body{background:linear-gradient(160deg,#DDF3EA 0%,#E3F2FB 50%,#D5EBF8 100%) fixe
     <div class="form-group"><label>স্টক পরিমাণ</label><input id="pmStock" type="number"></div>
     <div class="form-group"><label>SKU/কোড</label><input id="pmSku"></div>
     <div class="form-group"><label>বিবরণ</label><textarea id="pmDesc" rows="3"></textarea></div>
+    <div class="form-group" id="pmVideoBox"><label>🎬 ভিডিও লিংক (ঐচ্ছিক — সর্বোচ্চ ৮টি)</label>
+      <div id="pmVideoList"></div>
+      <button type="button" class="mini-btn" onclick="pmAddVideo()">+ ভিডিও লিংক যোগ করুন</button>
+      <div style="font-size:11.5px;color:var(--ink-soft);margin-top:5px;">YouTube / Facebook / TikTok / Instagram লিংক পেস্ট করুন। ওয়েবসাইটে পণ্যের পাতায় "ভিডিও গাইড" হিসেবে দেখাবে।</div>
+    </div>
     <div style="background:var(--bg); border-radius:12px; padding:12px; margin-bottom:14px;">
       <div style="font-weight:800; font-size:13.5px; margin-bottom:3px;">🖼️ ছবির ক্যাপশন ও আরও ছবি</div>
       <div style="font-size:11.5px; color:var(--ink-soft); line-height:1.6; margin-bottom:8px;">উপরের ছবিটা মূল ছবি। এখানে তার ক্যাপশন, আর আরও ৩টি পর্যন্ত ছবি (প্রতিটার নিচে ক্যাপশন) দিতে পারেন।</div>
@@ -2536,22 +2541,37 @@ async function exportFullBackup(){
   }catch(e){ setBackupStatus('ব্যর্থ — সংযোগ যাচাই করুন'); toast('ব্যাকআপ ব্যর্থ'); }
 }
 
-/* ---------- প্রফেশনাল ইনভয়েস (লোগো, ঠিকানা সহ) ---------- */
-printInvoice = function(id){
-  const o = window._currentOrderForPrint; if(!o || o.id !== id) return;
-  const st = DB.settings || {}, w = window.open('', '_blank'); if(!w){ toast('পপআপ ব্লক হয়েছে — অনুমতি দিন'); return; }
+/* ---------- প্রফেশনাল ইনভয়েস: প্রিন্ট + শেয়ার + ছোট-বড় (এক A4-তে একাধিক) ---------- */
+const INV_CSS =
+  '.iv{font-family:"Hind Siliguri","Noto Sans Bengali",Arial,sans-serif;color:#1c2321;background:#fff;padding:22px;box-sizing:border-box;width:720px}' +
+  '.iv *{box-sizing:border-box}' +
+  '.iv .top{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0F6E5D;padding-bottom:12px;margin-bottom:14px}' +
+  '.iv .brand{display:flex;align-items:center;gap:12px}.iv .brand img{width:58px;height:58px;border-radius:50%;object-fit:cover}.iv .brand b{font-size:19px}.iv .brand small{display:block;color:#5b655f;font-size:11.5px}' +
+  '.iv .inv{text-align:right}.iv .inv h2{margin:0;color:#0F6E5D;letter-spacing:2px;font-size:20px}.iv .inv div{font-size:12px;color:#5b655f}' +
+  '.iv .two{display:flex;justify-content:space-between;gap:18px;margin-bottom:12px;font-size:12.5px;line-height:1.65}.iv .two>div{flex:1}' +
+  '.iv table{width:100%;border-collapse:collapse;font-size:12.5px}.iv th{background:#E4F1EC;text-align:left;padding:7px 8px}.iv td{padding:7px 8px;border-bottom:1px solid #e7e2d6}' +
+  '.iv .tot{margin-left:auto;width:250px;margin-top:10px;font-size:13px}.iv .tot div{display:flex;justify-content:space-between;padding:3px 0}.iv .tot .g{border-top:2px solid #0F6E5D;font-weight:800;font-size:15px;margin-top:5px;padding-top:7px}' +
+  '.iv .foot{margin-top:16px;text-align:center;color:#5b655f;font-size:11.5px;border-top:1px dashed #ccc;padding-top:10px}' +
+  '.iv.cmp{width:380px;padding:14px}.iv.cmp .top{flex-direction:column;align-items:flex-start;gap:8px}.iv.cmp .inv{text-align:left}.iv.cmp .two{flex-direction:column;gap:6px}.iv.cmp .two>div{text-align:left!important}.iv.cmp .tot{width:100%}.iv.cmp table{font-size:12px}.iv.cmp th,.iv.cmp td{padding:5px 4px}';
+
+const INV_MODES = {
+  a4_1:{ label:'পুরো A4 — ১টি', cols:1, rows:1, page:'A4' },
+  a4_2:{ label:'এক A4-তে ২টি', cols:1, rows:2, page:'A4' },
+  a4_4:{ label:'এক A4-তে ৪টি', cols:2, rows:2, page:'A4' },
+  a4_6:{ label:'এক A4-তে ৬টি', cols:2, rows:3, page:'A4' },
+  a4_8:{ label:'এক A4-তে ৮টি', cols:2, rows:4, page:'A4' },
+  a5:{ label:'A5 — ১টি', cols:1, rows:1, page:'A5' },
+  a6:{ label:'A6 — ১টি', cols:1, rows:1, page:'A6' },
+  r80:{ label:'রসিদ ৮০ মিমি (ছোট প্রিন্টার)', receipt:80 },
+  r58:{ label:'রসিদ ৫৮ মিমি (ছোট প্রিন্টার)', receipt:58 }
+};
+const INV_PAGES = { A4:[794,1123], A5:[559,794], A6:[397,559] };
+const INV_ST = { mode:'a4_1', zoom:100, extra:[], repeat:true, logo:null };
+
+function invBuild(o, st, logo, compact){
   const rows = (o.items||[]).map((it, i)=>'<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(it.name) + '</td><td style="text-align:center">' + it.qty + '</td><td style="text-align:right">৳' + it.price + '</td><td style="text-align:right">৳' + (it.price * it.qty) + '</td></tr>').join('');
-  w.document.write('<html><head><meta charset="utf-8"><title>Invoice ' + escapeHtml(o.id) + '</title><style>' +
-    'body{font-family:"Hind Siliguri",Arial,sans-serif;color:#1c2321;padding:28px;max-width:760px;margin:auto}' +
-    '.top{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0F6E5D;padding-bottom:14px;margin-bottom:18px}' +
-    '.brand{display:flex;align-items:center;gap:12px}.brand img{width:62px;height:62px;border-radius:50%;object-fit:cover}.brand b{font-size:20px}.brand small{display:block;color:#5b655f;font-size:12px}' +
-    '.inv{text-align:right}.inv h2{margin:0;color:#0F6E5D;letter-spacing:2px}.inv div{font-size:12.5px;color:#5b655f}' +
-    '.two{display:flex;justify-content:space-between;gap:20px;margin-bottom:16px;font-size:13px;line-height:1.7}.two div{flex:1}' +
-    'table{width:100%;border-collapse:collapse;font-size:13px}th{background:#E4F1EC;text-align:left;padding:9px}td{padding:9px;border-bottom:1px solid #e7e2d6}' +
-    '.tot{margin-left:auto;width:260px;margin-top:14px;font-size:13.5px}.tot div{display:flex;justify-content:space-between;padding:4px 0}.tot .g{border-top:2px solid #0F6E5D;font-weight:800;font-size:16px;margin-top:6px;padding-top:8px}' +
-    '.foot{margin-top:30px;text-align:center;color:#5b655f;font-size:12px;border-top:1px dashed #ccc;padding-top:12px}' +
-    '</style></head><body>' +
-    '<div class="top"><div class="brand">' + (st.logo ? '<img src="' + st.logo + '">' : '') + '<div><b>' + escapeHtml(st.storeName || 'Bazaar') + '</b><small>' + escapeHtml(st.tagline || '') + '</small><small>' + escapeHtml(st.address || '') + (st.phone ? ' • ' + escapeHtml(st.phone) : '') + '</small></div></div>' +
+  return '<div class="iv' + (compact ? ' cmp' : '') + '">' +
+    '<div class="top"><div class="brand">' + (logo ? '<img src="' + logo + '">' : '') + '<div><b>' + escapeHtml(st.storeName || 'Bazaar') + '</b><small>' + escapeHtml(st.tagline || '') + '</small><small>' + escapeHtml(st.address || '') + (st.phone ? ' • ' + escapeHtml(st.phone) : '') + '</small></div></div>' +
     '<div class="inv"><h2>INVOICE</h2><div>অর্ডার: <b>' + escapeHtml(o.id) + '</b></div><div>তারিখ: ' + escapeHtml(o.date) + '</div></div></div>' +
     '<div class="two"><div><b>বিল গ্রহীতা</b><br>' + escapeHtml(o.customer) + '<br>' + escapeHtml(o.phone) + '<br>' + escapeHtml(o.address) + '</div>' +
     '<div style="text-align:right"><b>পেমেন্ট</b><br>' + paymentMethodLabel(o.payment) + ' (' + (o.paymentStatus === 'paid' ? 'Paid' : 'Unpaid') + ')' + (o.transactionId ? '<br>TrxID: ' + escapeHtml(o.transactionId) : '') + '<br>কুরিয়ার: ' + escapeHtml(o.courier || '—') + '</div></div>' +
@@ -2559,8 +2579,127 @@ printInvoice = function(id){
     '<div class="tot"><div><span>সাবটোটাল</span><span>৳' + o.subtotal + '</span></div><div><span>ছাড়</span><span>-৳' + (o.discount || 0) + '</span></div>' +
     (o.tax ? '<div><span>ট্যাক্স</span><span>৳' + o.tax + '</span></div>' : '') + '<div><span>ডেলিভারি</span><span>৳' + o.shipping + '</span></div><div class="g"><span>সর্বমোট</span><span>৳' + o.total + '</span></div>' +
     (o.dueAmount > 0 ? '<div><span>বাকি (ডেলিভারিতে)</span><span>৳' + o.dueAmount + '</span></div>' : '') + '</div>' +
-    '<div class="foot">ধন্যবাদ আপনার কেনাকাটার জন্য! ' + escapeHtml(st.storeName || '') + '</div></body></html>');
-  w.document.close(); setTimeout(()=>w.print(), 400);
+    '<div class="foot">ধন্যবাদ আপনার কেনাকাটার জন্য! ' + escapeHtml(st.storeName || '') + '</div></div>';
+}
+
+async function invLogoData(url){
+  if(!url) return '';
+  if(/^data:/.test(url)) return url;
+  try{
+    const r = await fetch(url, { mode:'cors' }); const b = await r.blob();
+    return await new Promise((res, rej)=>{ const fr = new FileReader(); fr.onload = ()=>res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
+  }catch(e){ return ''; }
+}
+
+/* শীট তৈরি: পৃষ্ঠার মাপ + ঘর ভাগ + প্রতিটা ভাউচার স্কেল করে বসানো */
+function invRenderSheet(){
+  const host = document.getElementById('invSheetHost'); if(!host) return;
+  const st = DB.settings || {}, m = INV_MODES[INV_ST.mode], base = window._invBase;
+  const zoom = INV_ST.zoom / 100;
+  const orders = [base].concat(INV_ST.extra.map(id=>(typeof ordersCache !== 'undefined' ? ordersCache : []).find(x=>x.id === id)).filter(Boolean));
+  let html = '', W, H, pageCss;
+  if(m.receipt){
+    const pxW = Math.round(m.receipt * 96 / 25.4), s = pxW / 380 * zoom;
+    const items = orders.map(o=>'<div class="invCell" style="position:relative;width:' + pxW + 'px;overflow:hidden;border-bottom:1px dashed #999"><div class="invIn" data-s="' + s + '" style="width:380px;transform-origin:0 0;transform:scale(' + s + ')">' + invBuild(o, st, INV_ST.logo, true) + '</div></div>').join('');
+    host.innerHTML = '<div id="invSheet" data-w="' + pxW + '" style="width:' + pxW + 'px;background:#fff">' + items + '</div>';
+    host.querySelectorAll('.invCell').forEach(c=>{ const i = c.firstChild, s = parseFloat(i.dataset.s); c.style.height = Math.ceil(i.offsetHeight * s) + 'px'; });
+    const sh = document.getElementById('invSheet'); sh.dataset.h = sh.offsetHeight; W = pxW;
+    pageCss = '@page{size:' + m.receipt + 'mm auto;margin:0}';
+  }else{
+    const pg = INV_PAGES[m.page]; W = pg[0]; H = pg[1];
+    const n = m.cols * m.rows, pad = m.page === 'A4' && n > 1 ? 10 : 0, cw = (W - pad * 2) / m.cols, ch = (H - pad * 2) / m.rows;
+    let cells = '';
+    for(let k = 0; k < n; k++){
+      const o = orders[k] || (INV_ST.repeat && orders.length === 1 ? orders[0] : null);
+      const x = pad + (k % m.cols) * cw, y = pad + Math.floor(k / m.cols) * ch;
+      cells += '<div class="invCell" style="position:absolute;left:' + x + 'px;top:' + y + 'px;width:' + cw + 'px;height:' + ch + 'px;overflow:hidden;' + (n > 1 ? 'outline:1px dashed #9aa;outline-offset:-1px;' : '') + '">' + (o ? '<div class="invIn" data-cw="' + cw + '" data-ch="' + ch + '" style="width:720px;transform-origin:0 0">' + invBuild(o, st, INV_ST.logo, false) + '</div>' : '') + '</div>';
+    }
+    host.innerHTML = '<div id="invSheet" data-w="' + W + '" data-h="' + H + '" style="position:relative;width:' + W + 'px;height:' + H + 'px;background:#fff">' + cells + '</div>';
+    host.querySelectorAll('.invIn').forEach(i=>{
+      const cw2 = parseFloat(i.dataset.cw), ch2 = parseFloat(i.dataset.ch);
+      let s = Math.min(cw2 / 720, ch2 / i.offsetHeight); if(m.cols === 1 && m.rows === 1 && m.page === 'A4') s = Math.min(1.25, cw2 / 720);
+      s *= zoom; i.style.transform = 'scale(' + s + ')';
+    });
+    pageCss = '@page{size:' + m.page + ';margin:0}';
+  }
+  document.getElementById('invPageStyle').textContent = pageCss;
+  invFitPreview();
+}
+function invFitPreview(){
+  const sh = document.getElementById('invSheet'), stage = document.getElementById('invStage'), fit = document.getElementById('invFit'); if(!sh) return;
+  const W = parseFloat(sh.dataset.w), H = parseFloat(sh.dataset.h) || sh.offsetHeight;
+  const s = Math.min(1, (stage.clientWidth - 16) / W);
+  fit.style.transform = 'scale(' + s + ')'; fit.style.width = W + 'px'; fit.style.transformOrigin = '0 0';
+  fit.parentElement.style.width = (W * s) + 'px'; fit.parentElement.style.height = (H * s) + 'px';
+}
+
+async function invToBlob(){
+  const sh = document.getElementById('invSheet'); if(!sh) throw new Error('no sheet');
+  const W = parseFloat(sh.dataset.w), H = parseFloat(sh.dataset.h) || sh.offsetHeight;
+  const k = Math.min(3, Math.max(2, 2400 / W));
+  const clone = sh.cloneNode(true);
+  const xml = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>' + INV_CSS + '</style>' + new XMLSerializer().serializeToString(clone) + '</div></foreignObject></svg>';
+  const img = new Image();
+  await new Promise((res, rej)=>{ img.onload = res; img.onerror = ()=>rej(new Error('render')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml); });
+  const c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.scale(k, k); g.drawImage(img, 0, 0, W, H);
+  return await new Promise((res, rej)=>c.toBlob(b=>b ? res(b) : rej(new Error('blob')), 'image/png'));
+}
+function invFileName(){ return 'Invoice-' + String((window._invBase || {}).id || 'order').replace(/[^\w-]+/g, '') + '.png'; }
+async function invShare(){
+  const btn = document.getElementById('invShareBtn'); if(btn){ btn.disabled = true; btn.textContent = '⏳ তৈরি হচ্ছে…'; }
+  try{
+    const blob = await invToBlob(), file = new File([blob], invFileName(), { type:'image/png' });
+    if(navigator.canShare && navigator.canShare({ files:[file] })){
+      await navigator.share({ files:[file], title:'ইনভয়েস ' + ((window._invBase || {}).id || ''), text:'ইনভয়েস — ' + ((DB.settings || {}).storeName || '') });
+    }else{ invDownloadBlob(blob); toast('এই ব্রাউজারে শেয়ার নেই — ছবি ডাউনলোড হয়েছে'); }
+  }catch(e){
+    if(e && e.name === 'AbortError'){ /* ব্যবহারকারী বাতিল করেছে */ }
+    else { toast('⚠️ শেয়ার করা যায়নি — "ছবি সেভ" চেষ্টা করুন'); }
+  }
+  if(btn){ btn.disabled = false; btn.textContent = '📤 শেয়ার'; }
+}
+function invDownloadBlob(blob){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = invFileName(); document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+async function invSave(){ try{ invDownloadBlob(await invToBlob()); toast('ছবি সেভ হচ্ছে ✓'); }catch(e){ toast('⚠️ ছবি বানানো যায়নি'); } }
+function invPrint(){ window.print(); }
+function invClose(){ const o = document.getElementById('invOverlay'); if(o) o.remove(); window.removeEventListener('resize', invFitPreview); }
+function invSetMode(v){ INV_ST.mode = v; try{ localStorage.setItem('invMode', v); }catch(e){} invRenderSheet(); }
+function invSetZoom(v){ INV_ST.zoom = parseInt(v) || 100; document.getElementById('invZoomVal').textContent = INV_ST.zoom + '%'; try{ localStorage.setItem('invZoom', INV_ST.zoom); }catch(e){} invRenderSheet(); }
+function invToggleExtra(id, on){ const i = INV_ST.extra.indexOf(id); if(on && i < 0) INV_ST.extra.push(id); if(!on && i >= 0) INV_ST.extra.splice(i, 1); invRenderSheet(); }
+function invSetRepeat(on){ INV_ST.repeat = !!on; invRenderSheet(); }
+
+printInvoice = async function(id){
+  const o = window._currentOrderForPrint; if(!o || o.id !== id) return;
+  window._invBase = o; INV_ST.extra = [];
+  try{ const m = localStorage.getItem('invMode'), z = parseInt(localStorage.getItem('invZoom')); if(m && INV_MODES[m]) INV_ST.mode = m; if(z >= 40 && z <= 130) INV_ST.zoom = z; }catch(e){}
+  const old = document.getElementById('invOverlay'); if(old) old.remove();
+  INV_ST.logo = await invLogoData((DB.settings || {}).logo);
+  const others = (typeof ordersCache !== 'undefined' ? ordersCache : []).filter(x=>x.id !== o.id).slice(0, 40);
+  const ov = document.createElement('div'); ov.id = 'invOverlay';
+  ov.innerHTML =
+    '<style id="invPageStyle"></style><style>' + INV_CSS +
+    '#invOverlay{position:fixed;inset:0;z-index:100000;background:#e9ecea;display:flex;flex-direction:column;font-family:"Hind Siliguri",Arial,sans-serif}' +
+    '#invBar{background:#fff;border-bottom:1px solid #d8ddd9;padding:10px 12px;display:flex;flex-direction:column;gap:8px}' +
+    '#invBar .r{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#invBar select{flex:1;min-width:150px;padding:9px;border:1px solid #cfd6d1;border-radius:8px;font:inherit;font-size:14px}' +
+    '#invBar button{border:0;border-radius:9px;padding:10px 14px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;background:#eef2ef;color:#1c2321}#invBar button.p{background:#0F6E5D;color:#fff}#invBar button.s{background:#1f7ae0;color:#fff}' +
+    '#invBar label{font-size:13px;color:#445}#invStage{flex:1;overflow:auto;padding:8px;-webkit-overflow-scrolling:touch}#invFit{background:#fff}#invSheetHost{display:inline-block}' +
+    '#invExtra{max-height:130px;overflow:auto;border:1px solid #e1e6e2;border-radius:8px;padding:6px 8px;font-size:13px}#invExtra label{display:block;padding:3px 0}' +
+    '@media print{body>*:not(#invOverlay){display:none!important}#invOverlay{position:static!important;background:#fff!important;display:block!important}#invBar{display:none!important}#invStage{overflow:visible!important;padding:0!important}' +
+    '#invFit{transform:none!important;width:auto!important}#invFit,#invSheetHost{display:block!important}#invFit>div{width:auto!important;height:auto!important}html,body{background:#fff!important}}' +
+    '</style>' +
+    '<div id="invBar"><div class="r"><select id="invMode" onchange="invSetMode(this.value)">' + Object.keys(INV_MODES).map(k=>'<option value="' + k + '"' + (k === INV_ST.mode ? ' selected' : '') + '>' + INV_MODES[k].label + '</option>').join('') + '</select>' +
+    '<button onclick="invClose()">✕ বন্ধ</button></div>' +
+    '<div class="r"><label>ছোট-বড়: <b id="invZoomVal">' + INV_ST.zoom + '%</b></label><input type="range" min="40" max="130" step="5" value="' + INV_ST.zoom + '" oninput="invSetZoom(this.value)" style="flex:1;min-width:120px"></div>' +
+    '<div class="r"><label><input type="checkbox" checked onchange="invSetRepeat(this.checked)"> একটি অর্ডার হলে সব ঘরে একই ভাউচার</label></div>' +
+    (others.length ? '<details><summary style="font-size:13px;cursor:pointer;color:#0F6E5D;font-weight:700">➕ এক কাগজে আরও অর্ডার যোগ করুন</summary><div id="invExtra">' + others.map(x=>'<label><input type="checkbox" onchange="invToggleExtra(\'' + String(x.id).replace(/'/g, '') + '\',this.checked)"> ' + escapeHtml(x.id) + ' — ' + escapeHtml(x.customer || '') + ' (৳' + escapeHtml(x.total) + ')</label>').join('') + '</div></details>' : '') +
+    '<div class="r"><button class="s" id="invShareBtn" onclick="invShare()">📤 শেয়ার</button><button class="p" onclick="invPrint()">🖨️ প্রিন্ট</button><button onclick="invSave()">⬇️ ছবি সেভ</button></div></div>' +
+    '<div id="invStage"><div><div id="invFit"><div id="invSheetHost"></div></div></div></div>';
+  document.body.appendChild(ov);
+  window.addEventListener('resize', invFitPreview);
+  invRenderSheet();
 };
 
 /* ---------- gotoAdmin: সেলস ট্যাব ---------- */
@@ -3205,6 +3344,31 @@ function pmApplyPreset(key){
   renderPmVariants();
 }
 
+/* ---------- পণ্যের ভিডিও লিংক ---------- */
+let pmVideos = [];
+function renderPmVideos(){
+  const box = document.getElementById('pmVideoList'); if(!box) return;
+  box.innerHTML = pmVideos.map((v, i)=>
+    '<div style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px;">' +
+    '<div style="display:flex;gap:6px;"><input type="url" placeholder="https://youtube.com/..." value="' + escapeHtml(v.url) + '" oninput="pmVideos[' + i + '].url=this.value" style="flex:1;min-width:0;">' +
+    '<button type="button" class="mini-btn danger" onclick="pmRemoveVideo(' + i + ')">✕</button></div>' +
+    '<input type="text" placeholder="শিরোনাম (ঐচ্ছিক)" maxlength="80" value="' + escapeHtml(v.title || '') + '" oninput="pmVideos[' + i + '].title=this.value" style="width:100%;margin-top:6px;"></div>').join('');
+}
+function pmAddVideo(){ if(pmVideos.length >= 8){ toast('সর্বোচ্চ ৮টি ভিডিও'); return; } pmVideos.push({ url:'', title:'' }); renderPmVideos(); }
+function pmRemoveVideo(i){ pmVideos.splice(i, 1); renderPmVideos(); }
+function pmCollectVideos(){
+  return pmVideos.map(v=>({ url:String(v.url || '').trim(), title:String(v.title || '').trim().slice(0, 80) })).filter(v=>/^https?:\/\//i.test(v.url)).slice(0, 8);
+}
+(function(){
+  const _ov = openProductModal;
+  openProductModal = function(id){
+    _ov(id);
+    const p = id ? DB.products.find(x=>x.id === id) : null;
+    pmVideos = (p && Array.isArray(p.videos)) ? p.videos.filter(v=>v && v.url).map(v=>({ url:v.url, title:v.title || '' })) : [];
+    renderPmVideos();
+  };
+})();
+
 saveProduct = async function(){
   const id = pmEl('pmId').value;
   const name = pmEl('pmName').value.trim();
@@ -3236,6 +3400,7 @@ saveProduct = async function(){
     sku: pmEl('pmSku').value.trim(),
     desc: pmEl('pmDesc').value.trim(),
     status: pmEl('pmStatus').value,
+    videos: pmCollectVideos(),
     variants, variantLabel: variants.length ? ((pmVarLabel || '').trim() || 'অপশন') : ''
   };
   if(variants.length){
