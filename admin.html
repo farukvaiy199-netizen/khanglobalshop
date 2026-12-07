@@ -1170,9 +1170,9 @@ async function sendOrderToSteadfast(orderId){
       },
       body: JSON.stringify({
         invoice: o.id,
-        recipient_name: o.customer,
-        recipient_phone: o.phone,
-        recipient_address: o.address,
+        recipient_name: String(o.customer || '').trim() || 'Customer',
+        recipient_phone: courierPhone(o.phone),
+        recipient_address: String(o.address || '').trim().replace(/\s+/g, ' ').slice(0, 250),
         cod_amount: o.paymentStatus==='paid' ? 0 : o.total,
         note: `Bazaar order ${o.id}`
       })
@@ -1188,7 +1188,9 @@ async function sendOrderToSteadfast(orderId){
       viewOrder(orderId);
       renderAdminOrders();
     }else{
-      toast('স্টেডফাস্ট রিকোয়েস্ট ব্যর্থ হয়েছে — Api Key/Secret Key যাচাই করুন বা ম্যানুয়ালি বুক করুন');
+      const sm = courierErrText(data);
+      const sph = courierPhone(o.phone);
+      courierToast('স্টেডফাস্ট রিকোয়েস্ট ব্যর্থ', sm || ('কোড ' + res.status + ' — Api Key/Secret Key যাচাই করুন'), !/^01[3-9]\d{8}$/.test(sph) ? 'ফোন নম্বর ঠিক নয়: ' + (o.phone || 'খালি') : '');
     }
   }catch(e){
     toast('ব্রাউজার থেকে সরাসরি স্টেডফাস্টে পাঠানো যায়নি (নেটওয়ার্ক/CORS) — ম্যানুয়ালি বুক করুন');
@@ -2104,6 +2106,29 @@ renderAdminOrders = async function(){
    ✨ ফিচার ৩: পাঠাও (Pathao) কুরিয়ার API
    ===================================================================== */
 
+
+/* কুরিয়ার সাহায্যকারী: ফোন/ঠিকানা ঠিক করা + ত্রুটির আসল কারণ দেখানো */
+function courierPhone(p){
+  let d = String(p || '').replace(/\D/g, '');
+  if(d.startsWith('00880')) d = d.slice(4);
+  if(d.startsWith('880')) d = d.slice(3);
+  if(d.length === 10 && d[0] === '1') d = '0' + d;
+  return d;
+}
+function courierErrText(data){
+  if(!data) return '';
+  const parts = [];
+  const e = data.errors || (data.data && data.data.errors);
+  if(e && typeof e === 'object'){
+    Object.keys(e).forEach(k => { const v = e[k]; parts.push(k + ': ' + (Array.isArray(v) ? v.join(', ') : (typeof v === 'string' ? v : JSON.stringify(v)))); });
+  }
+  if(!parts.length && data.message) parts.push(String(data.message));
+  if(!parts.length && data.error) parts.push(String(data.error));
+  return parts.join(' | ');
+}
+function courierToast(prefix, text, hint){
+  toast(prefix + (text ? ' — ' + String(text).slice(0, 160) : '') + (hint ? ' (' + hint + ')' : ''));
+}
 /* কুরিয়ার API ডাক — ব্রাউজার সরাসরি পারে না (CORS), তাই ব্যাকএন্ড প্রক্সি দিয়ে; ব্যাকএন্ড না পেলে সরাসরি চেষ্টা */
 const COURIER_PROXY = 'https://faruk-smartbiz-backend-1.onrender.com/courier-proxy';
 async function courierFetch(url, opts){
@@ -2210,9 +2235,9 @@ async function sendOrderToPathao(orderId){
   const collect = o.paymentStatus === 'paid' ? 0 : ((o.payment !== 'cod' && o.dueAmount > 0) ? o.dueAmount : o.total);
   const body = {
     store_id: Number(c.storeId), merchant_order_id: o.id,
-    recipient_name: o.customer, recipient_phone: String(o.phone || '').replace(/\D/g, ''), recipient_address: o.address,
+    recipient_name: String(o.customer || '').trim().padEnd(3, '.'), recipient_phone: courierPhone(o.phone), recipient_address: String(o.address || '').trim().replace(/\s+/g, ' ').padEnd(10, '.'),
     delivery_type: 48, item_type: 2, special_instruction: 'Order ' + o.id,
-    item_quantity: qty, item_weight: 0.5, item_description: items.map(it=>it.name).join(', ').slice(0, 200),
+    item_quantity: qty, item_weight: 0.5, item_description: (items.map(it=>it.name).join(', ') || 'Product').slice(0, 200),
     amount_to_collect: Math.round(collect || 0)
   };
   const base = PATHAO_BASES[c.env] || PATHAO_BASES.live;
@@ -2227,8 +2252,10 @@ async function sendOrderToPathao(orderId){
       toast('অর্ডার পাঠাও-এ পাঠানো হয়েছে ✓');
       viewOrder(orderId); renderAdminOrders();
     }else{
-      const msg = (data && (data.message || (data.errors && JSON.stringify(data.errors)))) || '';
-      toast('পাঠাও রিকোয়েস্ট ব্যর্থ' + (msg ? ': ' + String(msg).slice(0, 90) : ' — তথ্য যাচাই করুন বা ম্যানুয়ালি বুক করুন'));
+      const msg = courierErrText(data);
+      const ph = courierPhone(o.phone);
+      const hint = !/^01[3-9]\d{8}$/.test(ph) ? 'ফোন নম্বর ঠিক নয়: ' + (o.phone || 'খালি') : (String(o.address || '').trim().length < 10 ? 'ঠিকানা ১০ অক্ষরের কম' : '');
+      courierToast('পাঠাও রিকোয়েস্ট ব্যর্থ', msg || 'তথ্য যাচাই করুন বা ম্যানুয়ালি বুক করুন', hint);
     }
   }catch(e){
     toast(e && e.status ? 'পাঠাও যাচাই ব্যর্থ — সেটিংসে তথ্য যাচাই করুন' : 'ব্রাউজার থেকে সরাসরি পাঠাও-এ পাঠানো যায়নি (নেটওয়ার্ক/CORS) — ম্যানুয়ালি বুক করুন');
@@ -3356,14 +3383,26 @@ async function rstOrdBackup(){
 async function rstOrdDelete(){
   const w=prompt('সব অর্ডার চিরতরে মুছবে। নিশ্চিত হলে নিচে লিখুন: মুছে ফেলুন');
   if(w!=='মুছে ফেলুন'){ toast('বাতিল করা হয়েছে'); return; }
-  const el=document.getElementById('rstOrdInfo');
+  const el=document.getElementById('rstOrdInfo'); let total=0, left=-1;
   try{
-    const a=await rstOrdAll(); let n=0;
-    for(let i=0;i<a.length;i+=400){
-      const batch=fireDb.batch(); a.slice(i,i+400).forEach(d=>batch.delete(d.ref)); await batch.commit(); n+=Math.min(400,a.length-i);
-      el.textContent='মোছা হচ্ছে… '+n+'/'+a.length;
+    for(let pass=1; pass<=6; pass++){
+      const a=await rstOrdAll(); left=a.length;
+      if(!a.length) break;
+      el.textContent='মোছা হচ্ছে… (বাকি '+a.length+', চেষ্টা '+pass+')';
+      for(let i=0;i<a.length;i+=100){
+        const part=a.slice(i,i+100);
+        let ok=false;
+        for(let t=0;t<3 && !ok;t++){
+          try{ const batch=fireDb.batch(); part.forEach(d=>batch.delete(d.ref)); await batch.commit(); ok=true; total+=part.length; }
+          catch(e){ if(t===2) throw e; await new Promise(r=>setTimeout(r,800*(t+1))); }
+        }
+        el.textContent='মোছা হচ্ছে… '+total+' টি মোছা, বাকি '+Math.max(0,a.length-i-part.length);
+      }
+      await new Promise(r=>setTimeout(r,500));
     }
-    el.textContent='✅ '+n+' টি অর্ডার মোছা হয়েছে'; toast('অর্ডার মোছা হয়েছে ✓');
+    const rest=(await rstOrdAll()).length;
+    if(rest){ el.textContent='⚠️ '+total+' টি মোছা হয়েছে, কিন্তু '+rest+' টি রয়ে গেছে — আবার চাপুন'; toast('কিছু অর্ডার রয়ে গেছে — আবার চাপুন'); return; }
+    el.textContent='✅ '+total+' টি অর্ডার মোছা হয়েছে'; toast('অর্ডার মোছা হয়েছে ✓');
     setTimeout(()=>location.reload(),1500);
   }catch(e){ el.textContent='মোছা যায়নি: '+(e.message||e)+' (Firestore Rules-এ অ্যাডমিনের delete অনুমতি লাগতে পারে)'; }
 }
