@@ -366,7 +366,7 @@ body{background:linear-gradient(160deg,#DDF3EA 0%,#E3F2FB 50%,#D5EBF8 100%) fixe
       </select>
       <input placeholder="নাম / মোবাইল নম্বর / অর্ডার আইডি দিয়ে খুঁজুন" id="orderSearchInput" oninput="renderAdminOrders()" style="flex:1; min-width:200px;">
     </div>
-    <div style="margin:-2px 0 10px;"><button type="button" class="mini-btn primary" onclick="exportOrdersCsv()" style="padding:8px 12px;">⬇️ অর্ডার CSV ডাউনলোড</button></div>
+    <div style="margin:-2px 0 10px;"><button type="button" class="mini-btn primary" onclick="exportOrdersCsv()" style="padding:8px 12px;">⬇️ অর্ডার CSV ডাউনলোড</button> <button type="button" class="mini-btn" id="trackAllBtn" onclick="trackAllParcels()" style="padding:8px 12px;">🔄 সব পার্সেলের অবস্থা আপডেট</button></div>
     <div id="rstOrdCard" style="margin:0 0 12px; padding:12px 14px; border:1px solid #e3b5b0; background:#fff6f5; border-radius:12px;">
       <div style="font-weight:800; font-size:13.5px; margin-bottom:3px;">🧹 টেস্ট অর্ডার মুছুন</div>
       <div style="font-size:11.5px; color:#7a4b46; line-height:1.6; margin-bottom:8px;">শুধু অর্ডার মুছবে — পণ্য, স্টক, সেটিংস, রিভিউ ও কাস্টমারের কিছুতে হাত পড়বে না। মুছলে ফেরত আসে না, আগে ব্যাকআপ নিন।</div>
@@ -2056,6 +2056,7 @@ function normPhone(p){ return String(p || '').replace(/\D/g, '').replace(/^88/, 
 function adminOrderRowHtml(o){
   const trk = (o.steadfastTrackingId ? '<br><span style="color:var(--primary); font-weight:700;">Trk: ' + escapeHtml(o.steadfastTrackingId) + '</span>' : '') +
               (o.pathaoConsignmentId ? '<br><span style="color:var(--primary); font-weight:700;">Pathao: ' + escapeHtml(o.pathaoConsignmentId) + '</span>' : '') +
+              (o.courierStatus ? '<br><span style="color:#0b5fa5; font-size:11px; font-weight:700;">📍 ' + escapeHtml(o.courierStatus) + '</span>' : '') +
               (o.cjTrackingNo ? '<br><span style="color:var(--primary); font-weight:700;">CJ: ' + escapeHtml(o.cjTrackingNo) + '</span>' : '');
   return '<tr>' +
     '<td><b>' + o.id + '</b></td>' +
@@ -2566,7 +2567,7 @@ async function sfCall(path, method, bodyObj){
 }
 async function testSteadfast(){
   toast('স্টেডফাস্ট যাচাই হচ্ছে…');
-  const r = await sfCall('/get_current_balance', 'GET');
+  const r = await sfCall('/get_balance', 'GET');
   if(r && r.res.ok && r.data && r.data.current_balance != null) alert('✅ স্টেডফাস্ট ঠিকমতো সংযুক্ত।\nবর্তমান ব্যালেন্স: ৳' + r.data.current_balance + (r.swapped ? '\n(Api Key ও Secret Key উল্টো বসানো ছিল — ঠিক করে দিয়েছি)' : ''));
   else alert('❌ স্টেডফাস্ট কী গ্রহণ করছে না (কোড ' + (r ? r.res.status : '—') + ').\n' + (r && r.data ? JSON.stringify(r.data).slice(0, 200) : 'সার্ভার থেকে উত্তর আসেনি') + '\n\nযা করবেন: Steadfast মার্চেন্ট প্যানেল → Settings → API Credentials থেকে Api Key ও Secret Key আবার কপি করে "Delete Steadfast" চেপে নতুন করে বসান। Steadfast IP হোয়াইটলিস্ট চালু থাকলে সেটা বন্ধ করুন।');
 }
@@ -2615,6 +2616,64 @@ async function cancelCourierBooking(orderId){
     if(!(o.pathaoConsignmentId || o.steadfastTrackingId)) return;
     const anchor = document.getElementById('sendToPathaoBtn') || document.getElementById('sendToSteadfastBtn') || document.getElementById('orderCourierChange'); if(!anchor || document.getElementById('cancelCourierBtn')) return;
     anchor.insertAdjacentHTML('afterend', '<button type="button" class="mini-btn danger" id="cancelCourierBtn" style="width:100%; margin:0 0 10px; padding:10px;" onclick="cancelCourierBooking(\'' + o.id + '\')">❌ কুরিয়ার বুকিং বাতিল করুন (অন্য কুরিয়ারে পাঠাতে)</button>');
+  };
+})();
+
+/* ---------- পার্সেল ট্র্যাকিং (স্টেডফাস্ট + পাঠাও): কোথায় পৌঁছেছে ---------- */
+const SF_STATUS_BN = { pending:'⏳ অপেক্ষমাণ (কুরিয়ার এখনও নেয়নি)', in_review:'🔎 রিভিউতে আছে', delivered_approval_pending:'✅ ডেলিভারি হয়েছে (অনুমোদনের অপেক্ষায়)', partial_delivered_approval_pending:'🟡 আংশিক ডেলিভারি (অনুমোদনের অপেক্ষায়)', cancelled_approval_pending:'❌ বাতিল (অনুমোদনের অপেক্ষায়)', unknown_approval_pending:'❔ অনির্ধারিত (অনুমোদনের অপেক্ষায়)', delivered:'✅ ডেলিভারি সম্পন্ন', partial_delivered:'🟡 আংশিক ডেলিভারি', cancelled:'❌ বাতিল', hold:'⏸️ হোল্ডে আছে', in_transit:'🚚 পথে আছে', unknown:'❔ অজানা' };
+const PT_STATUS_BN = { 'pending':'⏳ অপেক্ষমাণ', 'pickup requested':'📞 পিকআপের অনুরোধ হয়েছে', 'assigned for pickup':'🛵 পিকআপের জন্য রাইডার ঠিক', 'pickup':'📦 পিকআপ হয়েছে', 'picked up':'📦 পিকআপ হয়েছে', 'pickup failed':'⚠️ পিকআপ ব্যর্থ', 'pickup cancelled':'❌ পিকআপ বাতিল', 'at the sorting hub':'🏭 সর্টিং হাবে', 'in transit':'🚚 পথে আছে', 'received at last mile hub':'🏬 শেষ হাবে পৌঁছেছে', 'assigned for delivery':'🛵 ডেলিভারির জন্য রাইডার ঠিক', 'delivered':'✅ ডেলিভারি সম্পন্ন', 'partial delivery':'🟡 আংশিক ডেলিভারি', 'return':'↩️ ফেরত আসছে', 'delivery failed':'⚠️ ডেলিভারি ব্যর্থ', 'on hold':'⏸️ হোল্ডে আছে', 'paid':'💰 পেমেন্ট হয়েছে', 'paid return':'↩️ ফেরত', 'exchange':'🔁 এক্সচেঞ্জ', 'cancelled':'❌ বাতিল' };
+async function trackParcel(o){
+  if(o.pathaoConsignmentId){
+    const c = pathaoCfg(); if(!c.connected) return { err:'পাঠাও সংযুক্ত নেই' };
+    const base = PATHAO_BASES[c.env] || PATHAO_BASES.live;
+    const call = async t => courierFetch(base + '/aladdin/api/v1/orders/' + encodeURIComponent(o.pathaoConsignmentId) + '/info', { method:'GET', headers:{ 'Accept':'application/json', 'Authorization':'Bearer ' + t } });
+    let res = await call(await pathaoGetToken(false));
+    if(res.status === 401){ res = await call(await pathaoGetToken(true)); }
+    let d = null; try{ d = await res.json(); }catch(e){}
+    const raw = d && d.data && (d.data.order_status || d.data.order_status_slug);
+    if(!res.ok || !raw) return { err: courierErrText(d) || ('পাঠাও থেকে তথ্য আসেনি (কোড ' + res.status + ')') };
+    const key = String(raw).toLowerCase().replace(/_/g, ' ').trim();
+    return { courier:'Pathao', raw:String(raw), text: PT_STATUS_BN[key] || ('📍 ' + raw), done: /delivered|cancel|return/.test(key) && !/partial/.test(key) };
+  }
+  if(o.steadfastTrackingId){
+    const r = await sfCall('/status_by_trackingcode/' + encodeURIComponent(o.steadfastTrackingId), 'GET');
+    const raw = r && r.data && r.data.delivery_status;
+    if(!r || !r.res.ok || !raw) return { err: (r && courierErrText(r.data)) || ('স্টেডফাস্ট থেকে তথ্য আসেনি (কোড ' + (r ? r.res.status : '—') + ')') };
+    return { courier:'Steadfast', raw:String(raw), text: SF_STATUS_BN[raw] || ('📍 ' + raw), done: /^(delivered|cancelled)$/.test(raw) };
+  }
+  return { err:'এই অর্ডারে কুরিয়ার বুকিং নেই' };
+}
+async function trackParcelBtn(orderId){
+  const o = window._currentOrderForPrint; if(!o || o.id !== orderId) return;
+  const box = document.getElementById('trackParcelOut'), btn = document.getElementById('trackParcelBtn');
+  if(btn){ btn.disabled = true; btn.textContent = '⏳ খোঁজা হচ্ছে…'; }
+  let r; try{ r = await trackParcel(o); }catch(e){ r = { err:'কুরিয়ারের সার্ভারে পৌঁছানো যায়নি' }; }
+  if(box) box.innerHTML = r.err ? '<span style="color:var(--danger)">⚠️ ' + escapeHtml(r.err) + '</span>' : '<b>' + escapeHtml(r.courier) + ':</b> ' + escapeHtml(r.text) + '<br><span style="color:var(--ink-soft);font-size:11px">এখন: ' + new Date().toLocaleString('en-GB') + '</span>';
+  if(!r.err){ try{ await fireDb.doc(`${ORDERS_COL}/${orderId}`).update({ courierStatus: r.text, courierStatusAt: Date.now() }); o.courierStatus = r.text; }catch(e){} }
+  if(btn){ btn.disabled = false; btn.textContent = '📍 পার্সেল এখন কোথায় — ট্র্যাক করুন'; }
+}
+async function trackAllParcels(){
+  const btn = document.getElementById('trackAllBtn');
+  let list; try{ list = (typeof fetchAllDocs === 'function') ? await fetchAllDocs(ORDERS_COL, 1000) : ordersCache; }catch(e){ list = ordersCache; }
+  list = (list || []).filter(o=>(o.pathaoConsignmentId || o.steadfastTrackingId) && !/ডেলিভারি সম্পন্ন|বাতিল/.test(o.courierStatus || '') && o.status !== 'cancelled');
+  if(!list.length){ toast('ট্র্যাক করার মতো চলমান পার্সেল নেই'); return; }
+  let ok = 0, fail = 0;
+  for(let i = 0; i < list.length; i++){
+    if(btn) btn.textContent = '⏳ ' + (i + 1) + '/' + list.length + ' ট্র্যাক হচ্ছে…';
+    try{ const r = await trackParcel(list[i]); if(r.err){ fail++; } else { ok++; await fireDb.doc(`${ORDERS_COL}/${list[i].id}`).update({ courierStatus: r.text, courierStatusAt: Date.now() }); } }catch(e){ fail++; }
+  }
+  if(btn) btn.textContent = '🔄 সব পার্সেলের অবস্থা আপডেট';
+  toast('✓ ' + ok + 'টি আপডেট' + (fail ? ', ' + fail + 'টি পাওয়া যায়নি' : ''));
+  try{ await renderAdminOrders(); }catch(e){}
+}
+(function(){
+  const _vo3 = viewOrder;
+  viewOrder = async function(id){
+    await _vo3(id);
+    const o = window._currentOrderForPrint; if(!o || o.id !== id) return;
+    if(!(o.pathaoConsignmentId || o.steadfastTrackingId) || document.getElementById('trackParcelBtn')) return;
+    const anchor = document.getElementById('cancelCourierBtn') || document.getElementById('sendToPathaoBtn') || document.getElementById('sendToSteadfastBtn') || document.getElementById('orderCourierChange'); if(!anchor) return;
+    anchor.insertAdjacentHTML('afterend', '<button type="button" class="mini-btn primary" id="trackParcelBtn" style="width:100%; margin:0 0 8px; padding:10px;" onclick="trackParcelBtn(\'' + o.id + '\')">📍 পার্সেল এখন কোথায় — ট্র্যাক করুন</button><div id="trackParcelOut" style="font-size:13px; margin:0 0 10px; line-height:1.6;">' + (o.courierStatus ? '<b>সর্বশেষ জানা অবস্থা:</b> ' + escapeHtml(o.courierStatus) : '') + '</div>');
   };
 })();
 
