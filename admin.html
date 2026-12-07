@@ -1713,6 +1713,7 @@ function renderSteadfastConfig(){
         <div class="cc-row"><span class="cc-label">Api Key</span><span class="cc-val">${maskSecret(s.steadfastApiKey)}</span></div>
         <div class="cc-row"><span class="cc-label">Secret Key</span><span class="cc-val">${maskSecret(s.steadfastSecretKey)}</span></div>
       </div>
+      <button class="checkout-btn" style="background:var(--sky); margin-top:0; margin-bottom:10px;" onclick="testSteadfast()">🔍 স্টেডফাস্ট কী পরীক্ষা করুন</button>
       <button class="checkout-btn" style="background:var(--danger); margin-top:0; margin-bottom:18px;" onclick="deleteSteadfastConfig()">Delete Steadfast</button>
     `;
   }else{
@@ -2540,6 +2541,82 @@ async function exportFullBackup(){
     setBackupStatus('✓ ব্যাকআপ ডাউনলোড হয়েছে (অর্ডার ' + out.orders.length + ', পণ্য ' + out.products.length + ')'); toast('ব্যাকআপ ডাউনলোড হচ্ছে ✓');
   }catch(e){ setBackupStatus('ব্যর্থ — সংযোগ যাচাই করুন'); toast('ব্যাকআপ ব্যর্থ'); }
 }
+
+/* ---------- স্টেডফাস্ট: স্বয়ংক্রিয় যাচাই (হোস্ট/কী উল্টে গেলে নিজে ঠিক করে) + কুরিয়ার বাতিল ---------- */
+function sfClean(v){ return String(v || '').replace(/[\s​-‍﻿"']/g, ''); }
+const SF_HOSTS = ['https://portal.packzy.com/api/v1', 'https://portal.steadfast.com.bd/api/v1'];
+async function sfCall(path, method, bodyObj){
+  const s = DB.settingsSecure || {}, a = sfClean(s.steadfastApiKey), b = sfClean(s.steadfastSecretKey);
+  const combos = [[0, a, b], [1, a, b], [0, b, a], [1, b, a]];
+  let last = null;
+  for(let i = 0; i < combos.length; i++){
+    const c = combos[i];
+    let res; try{ res = await courierFetch(SF_HOSTS[c[0]] + path, { method, headers:{ 'Content-Type':'application/json', 'Accept':'application/json', 'Api-Key':c[1], 'Secret-Key':c[2] }, body: bodyObj ? JSON.stringify(bodyObj) : undefined }); }catch(e){ continue; }
+    let data = null; try{ data = await res.clone().json(); }catch(e){}
+    last = { res, data, swapped: i >= 2 };
+    if(res.status !== 401 && res.status !== 403){
+      if(i >= 2 && res.ok){ // কী দুটো উল্টো বসানো ছিল — ঠিক করে সংরক্ষণ
+        DB.settingsSecure.steadfastApiKey = b; DB.settingsSecure.steadfastSecretKey = a;
+        try{ await persistSettingsSecure(); renderSteadfastConfig(); }catch(e){}
+      }
+      return last;
+    }
+  }
+  return last;
+}
+async function testSteadfast(){
+  toast('স্টেডফাস্ট যাচাই হচ্ছে…');
+  const r = await sfCall('/get_current_balance', 'GET');
+  if(r && r.res.ok && r.data && r.data.current_balance != null) alert('✅ স্টেডফাস্ট ঠিকমতো সংযুক্ত।\nবর্তমান ব্যালেন্স: ৳' + r.data.current_balance + (r.swapped ? '\n(Api Key ও Secret Key উল্টো বসানো ছিল — ঠিক করে দিয়েছি)' : ''));
+  else alert('❌ স্টেডফাস্ট কী গ্রহণ করছে না (কোড ' + (r ? r.res.status : '—') + ').\n' + (r && r.data ? JSON.stringify(r.data).slice(0, 200) : 'সার্ভার থেকে উত্তর আসেনি') + '\n\nযা করবেন: Steadfast মার্চেন্ট প্যানেল → Settings → API Credentials থেকে Api Key ও Secret Key আবার কপি করে "Delete Steadfast" চেপে নতুন করে বসান। Steadfast IP হোয়াইটলিস্ট চালু থাকলে সেটা বন্ধ করুন।');
+}
+sendOrderToSteadfast = async function(orderId){
+  let o; try{ o = (await fireDb.doc(`${ORDERS_COL}/${orderId}`).get()).data(); }catch(e){ return; }
+  const ds = DB.settingsSecure || {};
+  if(!o || !ds.steadfastConnected || !ds.steadfastApiKey || !ds.steadfastSecretKey){ toast('আগে সেটিংস থেকে স্টেডফাস্ট সংযুক্ত করুন'); return; }
+  const btn = document.getElementById('sendToSteadfastBtn');
+  if(btn){ btn.textContent = 'পাঠানো হচ্ছে...'; btn.disabled = true; }
+  try{
+    const r = await sfCall('/create_order', 'POST', {
+      invoice: o.id, recipient_name: String(o.customer || '').trim() || 'Customer', recipient_phone: courierPhone(o.phone),
+      recipient_address: String(o.address || '').trim().replace(/\s+/g, ' ').slice(0, 250),
+      cod_amount: o.paymentStatus === 'paid' ? 0 : o.total, note: 'Order ' + o.id });
+    const data = r && r.data;
+    if(r && r.res.ok && data && data.consignment){
+      const trackingId = data.consignment.tracking_code || data.consignment.consignment_id || '';
+      try{ await fireDb.doc(`${ORDERS_COL}/${orderId}`).update({ courier:'Steadfast Courier', steadfastTrackingId: trackingId }); }catch(e){}
+      toast('অর্ডার স্টেডফাস্টে পাঠানো হয়েছে ✓'); viewOrder(orderId); renderAdminOrders();
+    }else{
+      const code = r ? r.res.status : 0;
+      if(code === 401 || code === 403) alert('❌ স্টেডফাস্ট Api Key/Secret Key গ্রহণ করেনি (কোড ' + code + ').\n\nসেটিংস → কুরিয়ার-এ গিয়ে "🔍 স্টেডফাস্ট কী পরীক্ষা করুন" চাপুন, অথবা Steadfast প্যানেল থেকে কী আবার কপি করে নতুন করে বসান।');
+      else courierToast('স্টেডফাস্ট রিকোয়েস্ট ব্যর্থ', courierErrText(data) || ('কোড ' + code), !/^01[3-9]\d{8}$/.test(courierPhone(o.phone)) ? 'ফোন নম্বর ঠিক নয়' : '');
+    }
+  }catch(e){ toast('স্টেডফাস্টে পাঠানো যায়নি — ইন্টারনেট দেখুন'); }
+  if(btn){ btn.textContent = '🚚 স্টেডফাস্টে অর্ডার পাঠান'; btn.disabled = false; }
+};
+async function cancelCourierBooking(orderId){
+  const o = window._currentOrderForPrint; if(!o || o.id !== orderId) return;
+  const which = o.pathaoConsignmentId ? 'পাঠাও (কোড ' + o.pathaoConsignmentId + ')' : (o.steadfastTrackingId ? 'স্টেডফাস্ট (কোড ' + o.steadfastTrackingId + ')' : '');
+  if(!which){ toast('এই অর্ডারে কুরিয়ার বুকিং নেই'); return; }
+  if(!confirm('অর্ডার ' + orderId + '-এর ' + which + ' বুকিং অ্যাপ থেকে বাতিল করবেন?\n\n• অ্যাপে কুরিয়ার-কোড মুছে যাবে, আপনি অন্য কুরিয়ারে পাঠাতে পারবেন।\n• ⚠️ কুরিয়ারের নিজস্ব প্যানেলে পার্সেলটি আলাদা করে বাতিল করতে হবে (তাদের API বাতিলের সুযোগ দেয় না) — না হলে দুই কুরিয়ার একই পার্সেল নিতে আসতে পারে।')) return;
+  const FV = firebase.firestore.FieldValue;
+  try{
+    await fireDb.doc(`${ORDERS_COL}/${orderId}`).update({ pathaoConsignmentId: FV.delete(), steadfastTrackingId: FV.delete(), courier: '' , adminNote: ((o.adminNote ? o.adminNote + ' | ' : '') + 'কুরিয়ার বুকিং বাতিল: ' + which + ' — ' + new Date().toLocaleDateString('en-GB')).slice(0, 500) });
+  }catch(e){ toast('⚠️ বাতিল করা যায়নি'); return; }
+  toast('কুরিয়ার বুকিং বাতিল হয়েছে ✓ — এখন নতুন কুরিয়ারে পাঠান');
+  try{ renderAdminOrders(); }catch(e){}
+  closeModal('orderModal'); setTimeout(()=>viewOrder(orderId), 300);
+}
+(function(){
+  const _vo2 = viewOrder;
+  viewOrder = async function(id){
+    await _vo2(id);
+    const o = window._currentOrderForPrint; if(!o || o.id !== id) return;
+    if(!(o.pathaoConsignmentId || o.steadfastTrackingId)) return;
+    const anchor = document.getElementById('sendToPathaoBtn') || document.getElementById('sendToSteadfastBtn') || document.getElementById('orderCourierChange'); if(!anchor || document.getElementById('cancelCourierBtn')) return;
+    anchor.insertAdjacentHTML('afterend', '<button type="button" class="mini-btn danger" id="cancelCourierBtn" style="width:100%; margin:0 0 10px; padding:10px;" onclick="cancelCourierBooking(\'' + o.id + '\')">❌ কুরিয়ার বুকিং বাতিল করুন (অন্য কুরিয়ারে পাঠাতে)</button>');
+  };
+})();
 
 /* ---------- প্রফেশনাল ইনভয়েস: প্রিন্ট + শেয়ার + ছোট-বড় (এক A4-তে একাধিক) ---------- */
 const INV_CSS =
