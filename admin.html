@@ -1161,7 +1161,7 @@ async function sendOrderToSteadfast(orderId){
   const btn = document.getElementById('sendToSteadfastBtn');
   if(btn){ btn.textContent = 'পাঠানো হচ্ছে...'; btn.disabled = true; }
   try{
-    const res = await fetch('https://portal.packzy.com/api/v1/create_order', {
+    const res = await courierFetch('https://portal.packzy.com/api/v1/create_order', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -2103,6 +2103,21 @@ renderAdminOrders = async function(){
 /* =====================================================================
    ✨ ফিচার ৩: পাঠাও (Pathao) কুরিয়ার API
    ===================================================================== */
+
+/* কুরিয়ার API ডাক — ব্রাউজার সরাসরি পারে না (CORS), তাই ব্যাকএন্ড প্রক্সি দিয়ে; ব্যাকএন্ড না পেলে সরাসরি চেষ্টা */
+const COURIER_PROXY = 'https://faruk-smartbiz-backend-1.onrender.com/courier-proxy';
+async function courierFetch(url, opts){
+  opts = opts || {};
+  let payload;
+  try{ payload = { url, method: opts.method || 'GET', headers: opts.headers || {}, body: opts.body ? JSON.parse(opts.body) : undefined }; }catch(e){ payload = { url, method: opts.method || 'GET', headers: opts.headers || {} }; }
+  let pr = null;
+  try{ pr = await fetch(COURIER_PROXY, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) }); }catch(e){ pr = null; }
+  if(pr && pr.ok){
+    const j = await pr.json().catch(()=>null);
+    if(j && typeof j.status === 'number') return new Response(j.body || '', { status: j.status, headers:{ 'Content-Type':'application/json' } });
+  }
+  return fetch(url, opts); // প্রক্সি না পেলে আগের মতো সরাসরি
+}
 const PATHAO_BASES = { live:'https://api-hermes.pathao.com', sandbox:'https://courier-api-sandbox.pathao.com' };
 let pathaoTokenCache = { token:'', exp:0, sig:'' };
 function pathaoCfg(){ return (DB.settingsSecure && DB.settingsSecure.pathao) || {}; }
@@ -2111,7 +2126,7 @@ async function pathaoGetToken(force){
   const sig = [c.clientId, c.clientSecret, c.username, c.password, c.env].join('|');
   if(!force && pathaoTokenCache.token && pathaoTokenCache.sig === sig && Date.now() < pathaoTokenCache.exp) return pathaoTokenCache.token;
   const base = PATHAO_BASES[c.env] || PATHAO_BASES.live;
-  const res = await fetch(base + '/aladdin/api/v1/issue-token', {
+  const res = await courierFetch(base + '/aladdin/api/v1/issue-token', {
     method:'POST', headers:{ 'Content-Type':'application/json', 'Accept':'application/json' },
     body: JSON.stringify({ client_id:c.clientId, client_secret:c.clientSecret, username:c.username, password:c.password, grant_type:'password' })
   });
@@ -2201,7 +2216,7 @@ async function sendOrderToPathao(orderId){
     amount_to_collect: Math.round(collect || 0)
   };
   const base = PATHAO_BASES[c.env] || PATHAO_BASES.live;
-  const post = async (token) => fetch(base + '/aladdin/api/v1/orders', { method:'POST', headers:{ 'Content-Type':'application/json', 'Accept':'application/json', 'Authorization':'Bearer ' + token }, body: JSON.stringify(body) });
+  const post = async (token) => courierFetch(base + '/aladdin/api/v1/orders', { method:'POST', headers:{ 'Content-Type':'application/json', 'Accept':'application/json', 'Authorization':'Bearer ' + token }, body: JSON.stringify(body) });
   try{
     let res = await post(await pathaoGetToken(false));
     if(res.status === 401) res = await post(await pathaoGetToken(true));
