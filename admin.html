@@ -2693,14 +2693,19 @@ async function aiCleanOrder(orderId){
   const o = window._currentOrderForPrint; if(!o || o.id !== orderId) return;
   const btn = document.getElementById('aiCleanBtn'), box = document.getElementById('aiCleanOut');
   if(btn){ btn.disabled = true; btn.textContent = '⏳ AI গুছাচ্ছে…'; }
-  let r = null;
+  let r = null, why = '';
   try{
     const tok = await fireAuth.currentUser.getIdToken();
     const resp = await fetch(AI_CLEAN_URL, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok }, body: JSON.stringify({ customer:o.customer, phone:o.phone, address:o.address }) });
     if(resp.ok){ r = await resp.json(); }
-  }catch(e){ r = null; }
+    else{
+      let m = ''; try{ m = (await resp.json()).error || ''; }catch(e){}
+      why = resp.status === 404 ? 'ব্যাকএন্ডে নতুন ফাইল (orderClean.js) এখনও বসানো/চালু হয়নি — কোড 404' : resp.status === 401 ? 'লগইন যাচাই হয়নি — পেজ রিফ্রেশ করে আবার লগইন করুন (কোড 401)' : resp.status === 403 ? 'এই ইমেইলের অনুমতি নেই (ADMIN_EMAILS) — কোড 403' : ('সার্ভার ত্রুটি — কোড ' + resp.status + (m ? ': ' + m : ''));
+    }
+  }catch(e){ why = 'ব্যাকএন্ডে পৌঁছানো যায়নি (ইন্টারনেট বা Render ঘুমিয়ে আছে — ১ মিনিট পরে আবার চাপুন)'; }
+  if(r && r.ok && r.ai === false) why = 'AI কী/সেটিং কাজ করেনি — ফোন যাচাই হয়েছে মাত্র';
   const local = localCleanOrder(o);
-  if(!r || !r.ok){ r = local; r.flags = ['AI এখন পাওয়া যাচ্ছে না — সাধারণ গোছানো দেখানো হচ্ছে'].concat(local.flags); }
+  if(!r || !r.ok){ r = local; r.flags = ['AI পাওয়া যায়নি: ' + why].concat(local.flags); }
   window._aiCleanResult = r;
   const row = (l, a, b) => '<tr><td style="padding:4px 6px;color:var(--ink-soft);white-space:nowrap;vertical-align:top">' + l + '</td><td style="padding:4px 6px;vertical-align:top">' + escapeHtml(a || '—') + '</td><td style="padding:4px 6px;vertical-align:top;font-weight:700;color:' + (a !== b ? 'var(--primary)' : 'inherit') + '">' + escapeHtml(b || '—') + '</td></tr>';
   if(box) box.innerHTML = '<div style="background:var(--bg,#f4f7f5);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;line-height:1.5">' +
