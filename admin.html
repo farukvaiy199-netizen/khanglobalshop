@@ -2700,7 +2700,7 @@ async function aiCleanOrder(orderId){
     if(resp.ok){ r = await resp.json(); }
     else{
       let m = ''; try{ m = (await resp.json()).error || ''; }catch(e){}
-      why = resp.status === 404 ? 'ব্যাকএন্ডে নতুন ফাইল (orderClean.js) এখনও বসানো/চালু হয়নি — কোড 404' : resp.status === 401 ? 'লগইন যাচাই হয়নি — পেজ রিফ্রেশ করে আবার লগইন করুন (কোড 401)' : resp.status === 403 ? 'এই ইমেইলের অনুমতি নেই (ADMIN_EMAILS) — কোড 403' : ('সার্ভার ত্রুটি — কোড ' + resp.status + (m ? ': ' + m : ''));
+      why = resp.status === 404 ? 'ব্যাকএন্ডে নতুন ফাইল (orderClean.js) এখনও বসানো/চালু হয়নি — কোড 404' : resp.status === 401 ? ('লগইন যাচাই হয়নি (কোড 401)' + (m ? ' — ' + m : '') + ' — পেজ রিফ্রেশ করে আবার লগইন করুন') : resp.status === 403 ? 'এই ইমেইলের অনুমতি নেই (ADMIN_EMAILS) — কোড 403' : ('সার্ভার ত্রুটি — কোড ' + resp.status + (m ? ': ' + m : ''));
     }
   }catch(e){ why = 'ব্যাকএন্ডে পৌঁছানো যায়নি (ইন্টারনেট বা Render ঘুমিয়ে আছে — ১ মিনিট পরে আবার চাপুন)'; }
   if(r && r.ok && r.ai === false) why = 'AI কী/সেটিং কাজ করেনি — ফোন যাচাই হয়েছে মাত্র';
