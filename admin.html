@@ -2677,6 +2677,65 @@ async function trackAllParcels(){
   };
 })();
 
+/* ---------- ✨ AI দিয়ে অর্ডারের তথ্য গোছানো (প্রস্তাব দেখে আপনি অনুমোদন দিলে তবেই বদলায়) ---------- */
+const AI_CLEAN_URL = 'https://faruk-smartbiz-backend-1.onrender.com/ai-order/clean-order';
+function localCleanOrder(o){
+  const name = String(o.customer || '').replace(/\s+/g, ' ').trim();
+  let addr = String(o.address || '').replace(/[।]+/g, ',').replace(/\s+/g, ' ').trim();
+  const seen = new Set(), parts = [];
+  addr.split(',').map(x=>x.trim()).filter(Boolean).forEach(p=>{ const k = p.replace(/\s+/g, ''); if(!seen.has(k)){ seen.add(k); parts.push(p); } });
+  const phone = courierPhone(o.phone), flags = [];
+  if(!/^01[3-9]\d{8}$/.test(phone)) flags.push('ফোন নম্বর ঠিক নয় (১১ সংখ্যার ০১… হতে হবে)');
+  if(parts.join(', ').length < 15) flags.push('ঠিকানা খুব ছোট');
+  return { name, phone, address: parts.join(', '), district:'', upazila:'', flags, ai:false };
+}
+async function aiCleanOrder(orderId){
+  const o = window._currentOrderForPrint; if(!o || o.id !== orderId) return;
+  const btn = document.getElementById('aiCleanBtn'), box = document.getElementById('aiCleanOut');
+  if(btn){ btn.disabled = true; btn.textContent = '⏳ AI গুছাচ্ছে…'; }
+  let r = null;
+  try{
+    const tok = await fireAuth.currentUser.getIdToken();
+    const resp = await fetch(AI_CLEAN_URL, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok }, body: JSON.stringify({ customer:o.customer, phone:o.phone, address:o.address }) });
+    if(resp.ok){ r = await resp.json(); }
+  }catch(e){ r = null; }
+  const local = localCleanOrder(o);
+  if(!r || !r.ok){ r = local; r.flags = ['AI এখন পাওয়া যাচ্ছে না — সাধারণ গোছানো দেখানো হচ্ছে'].concat(local.flags); }
+  window._aiCleanResult = r;
+  const row = (l, a, b) => '<tr><td style="padding:4px 6px;color:var(--ink-soft);white-space:nowrap;vertical-align:top">' + l + '</td><td style="padding:4px 6px;vertical-align:top">' + escapeHtml(a || '—') + '</td><td style="padding:4px 6px;vertical-align:top;font-weight:700;color:' + (a !== b ? 'var(--primary)' : 'inherit') + '">' + escapeHtml(b || '—') + '</td></tr>';
+  if(box) box.innerHTML = '<div style="background:var(--bg,#f4f7f5);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;line-height:1.5">' +
+    '<table style="width:100%;border-collapse:collapse"><tr><th></th><th style="text-align:left;padding:4px 6px">এখন</th><th style="text-align:left;padding:4px 6px">গোছানো</th></tr>' +
+    row('নাম', o.customer, r.name) + row('ফোন', o.phone, r.phone) + row('ঠিকানা', o.address, r.address) + (r.district ? row('জেলা', o.district, r.district) : '') + (r.upazila ? row('উপজেলা', o.upazila, r.upazila) : '') + '</table>' +
+    (r.flags && r.flags.length ? '<div style="color:var(--danger);margin-top:6px">⚠️ ' + r.flags.map(escapeHtml).join('<br>⚠️ ') + '</div>' : '<div style="color:var(--primary);margin-top:6px">✓ কোনো সমস্যা পাওয়া যায়নি</div>') +
+    '<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="mini-btn primary" style="flex:1;padding:9px" onclick="applyAiClean(\'' + o.id + '\')">✅ প্রয়োগ করুন</button><button type="button" class="mini-btn" style="flex:1;padding:9px" onclick="document.getElementById(\'aiCleanOut\').innerHTML=\'\'">বাদ দিন</button></div>' +
+    '<div style="font-size:11px;color:var(--ink-soft);margin-top:6px">প্রয়োগ করলেও আসল তথ্য অর্ডারে আলাদা করে সংরক্ষিত থাকবে।</div></div>';
+  if(btn){ btn.disabled = false; btn.textContent = '✨ AI দিয়ে তথ্য গুছান'; }
+}
+async function applyAiClean(orderId){
+  const o = window._currentOrderForPrint, r = window._aiCleanResult; if(!o || !r || o.id !== orderId) return;
+  const upd = { customer: r.name || o.customer, phone: r.phone || o.phone, address: r.address || o.address, aiCleaned: true };
+  if(o.rawCustomer === undefined) upd.rawCustomer = o.customer || '';
+  if(o.rawPhone === undefined) upd.rawPhone = o.phone || '';
+  if(o.rawAddress === undefined) upd.rawAddress = o.address || '';
+  if(r.district && !o.district) upd.district = r.district;
+  if(r.upazila && !o.upazila) upd.upazila = r.upazila;
+  try{ await fireDb.doc(`${ORDERS_COL}/${orderId}`).update(upd); }catch(e){ toast('⚠️ সংরক্ষণ করা যায়নি'); return; }
+  toast('তথ্য গোছানো হয়েছে ✓');
+  try{ renderAdminOrders(); }catch(e){}
+  setTimeout(()=>viewOrder(orderId), 200);
+}
+(function(){
+  const _vo4 = viewOrder;
+  viewOrder = async function(id){
+    await _vo4(id);
+    const o = window._currentOrderForPrint; if(!o || o.id !== id || document.getElementById('aiCleanBtn')) return;
+    const html = '<button type="button" class="mini-btn primary" id="aiCleanBtn" style="width:100%; margin:0 0 8px; padding:10px;" onclick="aiCleanOrder(\'' + o.id + '\')">✨ AI দিয়ে তথ্য গুছান' + (o.aiCleaned ? ' (আগে গোছানো হয়েছে)' : '') + '</button><div id="aiCleanOut" style="margin:0 0 10px;"></div>';
+    const a = document.getElementById('sendToSteadfastBtn');
+    if(a) a.insertAdjacentHTML('beforebegin', html);
+    else { const b = document.getElementById('orderCourierChange'); if(b) b.insertAdjacentHTML('afterend', html); }
+  };
+})();
+
 /* ---------- প্রফেশনাল ইনভয়েস: প্রিন্ট + শেয়ার + ছোট-বড় (এক A4-তে একাধিক) ---------- */
 const INV_CSS =
   '.iv{font-family:"Hind Siliguri","Noto Sans Bengali",Arial,sans-serif;color:#1c2321;background:#fff;padding:22px;box-sizing:border-box;width:720px}' +
