@@ -2585,7 +2585,7 @@ sendOrderToSteadfast = async function(orderId){
     const data = r && r.data;
     if(r && r.res.ok && data && data.consignment){
       const trackingId = data.consignment.tracking_code || data.consignment.consignment_id || '';
-      try{ await fireDb.doc(`${ORDERS_COL}/${orderId}`).update({ courier:'Steadfast Courier', steadfastTrackingId: trackingId }); }catch(e){}
+      try{ await fireDb.doc(`${ORDERS_COL}/${orderId}`).update({ courier:'Steadfast Courier', steadfastTrackingId: trackingId, steadfastConsignmentId: String(data.consignment.consignment_id || '') }); }catch(e){}
       toast('অর্ডার স্টেডফাস্টে পাঠানো হয়েছে ✓'); viewOrder(orderId); renderAdminOrders();
     }else{
       const code = r ? r.res.status : 0;
@@ -2602,7 +2602,7 @@ async function cancelCourierBooking(orderId){
   if(!confirm('অর্ডার ' + orderId + '-এর ' + which + ' বুকিং অ্যাপ থেকে বাতিল করবেন?\n\n• অ্যাপে কুরিয়ার-কোড মুছে যাবে, আপনি অন্য কুরিয়ারে পাঠাতে পারবেন।\n• ⚠️ কুরিয়ারের নিজস্ব প্যানেলে পার্সেলটি আলাদা করে বাতিল করতে হবে (তাদের API বাতিলের সুযোগ দেয় না) — না হলে দুই কুরিয়ার একই পার্সেল নিতে আসতে পারে।')) return;
   const FV = firebase.firestore.FieldValue;
   try{
-    await fireDb.doc(`${ORDERS_COL}/${orderId}`).update({ pathaoConsignmentId: FV.delete(), steadfastTrackingId: FV.delete(), courier: '' , adminNote: ((o.adminNote ? o.adminNote + ' | ' : '') + 'কুরিয়ার বুকিং বাতিল: ' + which + ' — ' + new Date().toLocaleDateString('en-GB')).slice(0, 500) });
+    await fireDb.doc(`${ORDERS_COL}/${orderId}`).update({ pathaoConsignmentId: FV.delete(), steadfastTrackingId: FV.delete(), steadfastConsignmentId: FV.delete(), courierOrderId: FV.delete(), courier: '' , adminNote: ((o.adminNote ? o.adminNote + ' | ' : '') + 'কুরিয়ার বুকিং বাতিল: ' + which + ' — ' + new Date().toLocaleDateString('en-GB')).slice(0, 500) });
   }catch(e){ toast('⚠️ বাতিল করা যায়নি'); return; }
   toast('কুরিয়ার বুকিং বাতিল হয়েছে ✓ — এখন নতুন কুরিয়ারে পাঠান');
   try{ renderAdminOrders(); }catch(e){}
@@ -2643,6 +2643,15 @@ async function trackParcel(o){
   }
   return { err:'এই অর্ডারে কুরিয়ার বুকিং নেই' };
 }
+async function setCourierOrderId(orderId){
+  const o = window._currentOrderForPrint; if(!o || o.id !== orderId) return;
+  const v = prompt('কুরিয়ার অ্যাপের ওপরে দেখানো অর্ডার/কনসাইনমেন্ট আইডি লিখুন (যেমন 331814994):', courierOrderIdOf(o));
+  if(v === null) return;
+  const id = String(v).replace(/[^\w-]/g, '').slice(0, 40);
+  try{ await fireDb.doc(`${ORDERS_COL}/${orderId}`).update({ courierOrderId: id }); }catch(e){ toast('⚠️ সংরক্ষণ করা যায়নি'); return; }
+  toast('কুরিয়ার অর্ডার আইডি সংরক্ষিত ✓'); try{ renderAdminOrders(); }catch(e){}
+  closeModal('orderModal'); setTimeout(()=>viewOrder(orderId), 300);
+}
 async function trackParcelBtn(orderId){
   const o = window._currentOrderForPrint; if(!o || o.id !== orderId) return;
   const box = document.getElementById('trackParcelOut'), btn = document.getElementById('trackParcelBtn');
@@ -2673,6 +2682,7 @@ async function trackAllParcels(){
     const o = window._currentOrderForPrint; if(!o || o.id !== id) return;
     if(!(o.pathaoConsignmentId || o.steadfastTrackingId) || document.getElementById('trackParcelBtn')) return;
     const anchor = document.getElementById('cancelCourierBtn') || document.getElementById('sendToPathaoBtn') || document.getElementById('sendToSteadfastBtn') || document.getElementById('orderCourierChange'); if(!anchor) return;
+    if(!courierOrderIdOf(o) || o.steadfastTrackingId) anchor.insertAdjacentHTML('afterend', '<button type="button" class="mini-btn" id="setCourierIdBtn" style="width:100%; margin:0 0 8px; padding:9px;" onclick="setCourierOrderId(\'' + o.id + '\')">✏️ কুরিয়ার অর্ডার আইডি ' + (courierOrderIdOf(o) ? 'বদলান (এখন: ' + escapeHtml(courierOrderIdOf(o)) + ')' : 'হাতে লিখুন (ভাউচারে আসবে)') + '</button>');
     anchor.insertAdjacentHTML('afterend', '<button type="button" class="mini-btn primary" id="trackParcelBtn" style="width:100%; margin:0 0 8px; padding:10px;" onclick="trackParcelBtn(\'' + o.id + '\')">📍 পার্সেল এখন কোথায় — ট্র্যাক করুন</button><div id="trackParcelOut" style="font-size:13px; margin:0 0 10px; line-height:1.6;">' + (o.courierStatus ? '<b>সর্বশেষ জানা অবস্থা:</b> ' + escapeHtml(o.courierStatus) : '') + '</div>');
   };
 })();
@@ -2748,6 +2758,7 @@ const INV_CSS =
   '.iv .top{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0F6E5D;padding-bottom:12px;margin-bottom:14px}' +
   '.iv .brand{display:flex;align-items:center;gap:12px}.iv .brand img{width:58px;height:58px;border-radius:50%;object-fit:cover}.iv .brand b{font-size:19px}.iv .brand small{display:block;color:#5b655f;font-size:11.5px}' +
   '.iv .inv{text-align:right}.iv .inv h2{margin:0;color:#0F6E5D;letter-spacing:2px;font-size:20px}.iv .inv div{font-size:12px;color:#5b655f}' +
+  '.iv .oid{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#E4F1EC;border:2px solid #0F6E5D;border-radius:8px;padding:9px 14px;margin-bottom:12px}.iv .oid small{display:block;font-size:11px;color:#5b655f}.iv .oid b{font-size:22px;letter-spacing:.5px;color:#0F6E5D;font-weight:800}.iv.cmp .oid{flex-direction:column;align-items:flex-start;gap:6px}.iv.cmp .oid b{font-size:19px}.iv.cmp .oid div{text-align:left!important}' +
   '.iv .two{display:flex;justify-content:space-between;gap:18px;margin-bottom:12px;font-size:12.5px;line-height:1.65}.iv .two>div{flex:1}' +
   '.iv table{width:100%;border-collapse:collapse;font-size:12.5px}.iv th{background:#E4F1EC;text-align:left;padding:7px 8px}.iv td{padding:7px 8px;border-bottom:1px solid #e7e2d6}' +
   '.iv .tot{margin-left:auto;width:250px;margin-top:10px;font-size:13px}.iv .tot div{display:flex;justify-content:space-between;padding:3px 0}.iv .tot .g{border-top:2px solid #0F6E5D;font-weight:800;font-size:15px;margin-top:5px;padding-top:7px}' +
@@ -2768,13 +2779,16 @@ const INV_MODES = {
 const INV_PAGES = { A4:[794,1123], A5:[559,794], A6:[397,559] };
 const INV_ST = { mode:'a4_1', zoom:100, extra:[], repeat:true, logo:null };
 
+/* কুরিয়ারের "কনসাইনমেন্ট/অর্ডার আইডি" — কুরিয়ার অ্যাপের ওপরে যে ID #… দেখায় সেটা (ট্র্যাকিং কোড নয়) */
+function courierOrderIdOf(o){ return String(o.courierOrderId || o.steadfastConsignmentId || o.pathaoConsignmentId || '').trim(); }
 function invBuild(o, st, logo, compact){
   const rows = (o.items||[]).map((it, i)=>'<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(it.name) + '</td><td style="text-align:center">' + it.qty + '</td><td style="text-align:right">৳' + it.price + '</td><td style="text-align:right">৳' + (it.price * it.qty) + '</td></tr>').join('');
   return '<div class="iv' + (compact ? ' cmp' : '') + '">' +
     '<div class="top"><div class="brand">' + (logo ? '<img src="' + logo + '">' : '') + '<div><b>' + escapeHtml(st.storeName || 'Bazaar') + '</b><small>' + escapeHtml(st.tagline || '') + '</small><small>' + escapeHtml(st.address || '') + (st.phone ? ' • ' + escapeHtml(st.phone) : '') + '</small></div></div>' +
     '<div class="inv"><h2>INVOICE</h2><div>অর্ডার: <b>' + escapeHtml(o.id) + '</b></div><div>তারিখ: ' + escapeHtml(o.date) + '</div></div></div>' +
+    '<div class="oid"><div><small>অর্ডার আইডি</small><b>' + escapeHtml(o.id) + '</b></div>' + (courierOrderIdOf(o) ? '<div style="text-align:right"><small>কুরিয়ার অর্ডার আইডি' + (o.courier ? ' (' + escapeHtml(o.courier) + ')' : '') + '</small><b>' + escapeHtml(courierOrderIdOf(o)) + '</b></div>' : '') + '</div>' +
     '<div class="two"><div><b>বিল গ্রহীতা</b><br>' + escapeHtml(o.customer) + '<br>' + escapeHtml(o.phone) + '<br>' + escapeHtml(o.address) + '</div>' +
-    '<div style="text-align:right"><b>পেমেন্ট</b><br>' + paymentMethodLabel(o.payment) + ' (' + (o.paymentStatus === 'paid' ? 'Paid' : 'Unpaid') + ')' + (o.transactionId ? '<br>TrxID: ' + escapeHtml(o.transactionId) : '') + '<br>কুরিয়ার: ' + escapeHtml(o.courier || '—') + ((o.pathaoConsignmentId || o.steadfastTrackingId) ? '<br>কুরিয়ার অর্ডার আইডি: <b>' + escapeHtml(o.pathaoConsignmentId || o.steadfastTrackingId) + '</b>' : '') + '</div></div>' +
+    '<div style="text-align:right"><b>পেমেন্ট</b><br>' + paymentMethodLabel(o.payment) + ' (' + (o.paymentStatus === 'paid' ? 'Paid' : 'Unpaid') + ')' + (o.transactionId ? '<br>TrxID: ' + escapeHtml(o.transactionId) : '') + '<br>কুরিয়ার: ' + escapeHtml(o.courier || '—') + (courierOrderIdOf(o) ? '<br>কুরিয়ার অর্ডার আইডি: <b>' + escapeHtml(courierOrderIdOf(o)) + '</b>' : '') + '</div></div>' +
     '<table><tr><th>#</th><th>পণ্য</th><th style="text-align:center">পরিমাণ</th><th style="text-align:right">দাম</th><th style="text-align:right">মোট</th></tr>' + rows + '</table>' +
     '<div class="tot"><div><span>সাবটোটাল</span><span>৳' + o.subtotal + '</span></div><div><span>ছাড়</span><span>-৳' + (o.discount || 0) + '</span></div>' +
     (o.tax ? '<div><span>ট্যাক্স</span><span>৳' + o.tax + '</span></div>' : '') + '<div><span>ডেলিভারি</span><span>৳' + o.shipping + '</span></div><div class="g"><span>সর্বমোট</span><span>৳' + o.total + '</span></div>' +
