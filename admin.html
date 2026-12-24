@@ -573,6 +573,8 @@ body{background:linear-gradient(160deg,#DDF3EA 0%,#E3F2FB 50%,#D5EBF8 100%) fixe
     <div class="sec-head" style="margin-top:20px;"><h3 style="font-size:15px;">🔻 গ্রাহক প্যানেলের ফুটার</h3></div>
     <div class="form-group"><label>টুইটার লিংক</label><input id="setTwitter" placeholder="https://twitter.com/yourpage"></div>
     <div class="form-group"><label>ইনস্টাগ্রাম লিংক</label><input id="setInstagram" placeholder="https://instagram.com/yourpage"></div>
+    <div class="form-group"><label>ইউটিউব লিংক</label><input id="setYoutube" placeholder="https://www.youtube.com/@yourchannel"></div>
+    <div class="form-group"><label>টিকটক লিংক</label><input id="setTiktok" placeholder="https://www.tiktok.com/@yourpage"></div>
     <div class="form-group"><label>ফুটার কপিরাইট লাইন</label><input id="setFooterCopyright" placeholder="© সর্বস্বত্ব সংরক্ষিত।"></div>
 </div>
 <div class="set-page" id="sp_security" style="display:none;">
@@ -827,7 +829,7 @@ function closeModal(id){ document.getElementById(id).classList.remove('active');
 let DB = { settings:{}, settingsSecure:{}, categories:[], products:[] };
 
 function defaultSettings(){
-  return {storeName:'Bazaar', tagline:'আপনার বিশ্বস্ত অনলাইন বাজার', email:'', phone:'', address:'', currency:'৳', tax:0, freeShip:500, announce:'', coupons:{}, logo:'', banner:'', banners:[], facebook:'', whatsapp:'', aiAutoReply:true, bkashNumber:'', nagadNumber:'', twitter:'', instagram:'', footerCopyright:'© সর্বস্বত্ব সংরক্ষিত।', paymentPlans:[50,75,100], aiWebhookUrl:DEFAULT_AI_WEBHOOK_URL, orderWebhookUrl:DEFAULT_ORDER_WEBHOOK_URL, domain:'', orderCancelWindowMinutes:60};
+  return {storeName:'Bazaar', tagline:'আপনার বিশ্বস্ত অনলাইন বাজার', email:'', phone:'', address:'', currency:'৳', tax:0, freeShip:500, announce:'', coupons:{}, logo:'', banner:'', banners:[], facebook:'', whatsapp:'', aiAutoReply:true, bkashNumber:'', nagadNumber:'', twitter:'', instagram:'', youtube:'', tiktok:'', footerCopyright:'© সর্বস্বত্ব সংরক্ষিত।', paymentPlans:[50,75,100], aiWebhookUrl:DEFAULT_AI_WEBHOOK_URL, orderWebhookUrl:DEFAULT_ORDER_WEBHOOK_URL, domain:'', orderCancelWindowMinutes:60};
 }
 function applySettingsDefaults(s){
   const d = defaultSettings();
@@ -1569,6 +1571,8 @@ async function loadSettingsForm(){
   document.getElementById('setNagadNumber').value = s.nagadNumber || '';
   document.getElementById('setTwitter').value = s.twitter || '';
   document.getElementById('setInstagram').value = s.instagram || '';
+  document.getElementById('setYoutube').value = s.youtube || '';
+  document.getElementById('setTiktok').value = s.tiktok || '';
   document.getElementById('setFooterCopyright').value = s.footerCopyright || '';
   document.getElementById('setAiAutoReply').checked = !!s.aiAutoReply;
   document.getElementById('setAiWebhookUrl').value = s.aiWebhookUrl || '';
@@ -1781,6 +1785,8 @@ async function saveSettings(){
   DB.settings.nagadNumber = document.getElementById('setNagadNumber').value.trim();
   DB.settings.twitter = document.getElementById('setTwitter').value.trim();
   DB.settings.instagram = document.getElementById('setInstagram').value.trim();
+  DB.settings.youtube = document.getElementById('setYoutube').value.trim();
+  DB.settings.tiktok = document.getElementById('setTiktok').value.trim();
   DB.settings.footerCopyright = document.getElementById('setFooterCopyright').value.trim() || '© সর্বস্বত্ব সংরক্ষিত।';
   DB.settings.aiAutoReply = document.getElementById('setAiAutoReply').checked;
   DB.settings.aiWebhookUrl = document.getElementById('setAiWebhookUrl').value.trim();
