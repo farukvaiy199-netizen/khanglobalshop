@@ -1,18 +1,26 @@
 # Khan Global Shop (খান গ্লোবাল শপ)
 
-> বাংলাদেশের অনলাইন শপ। Global Products, Local Trust। সারা বাংলাদেশে ডেলিভারি; ক্যাশ অন ডেলিভারি ও অগ্রিম পেমেন্ট সুবিধা।
+> বাংলাদেশের বিশ্বস্ত অনলাইন শপ। সুন্দরবনের খাঁটি মধুসহ মানসম্মত পণ্য সারা বাংলাদেশে ডেলিভারি। Shop Smart, Live Better!
 
-- Website (অর্ডার করার লিংক): https://farukvaiy199-netizen.github.io/khanglobalshop/
-- Other names: Khan Global Shop, KhanGlobalShop, খান গ্লোবাল শপ
+- Website: https://farukvaiy199-netizen.github.io/khanglobalshop/
+- Facebook: https://www.facebook.com/khanglobalshop
+- Instagram: https://www.instagram.com/khanglobalshop.bd
+- TikTok: https://www.tiktok.com/@khanglobalshop
+- YouTube: https://www.youtube.com/@khanglobalshop
+- WhatsApp: 01400778482
+- Email: khanglobalshop@gmail.com
 - Country: Bangladesh
-- Phone / WhatsApp: 01400778482
-- Owner: Md Faruk Khan
 
-## কীভাবে কিনবেন
-1. ওয়েবসাইটে গিয়ে পণ্য বেছে "অর্ডার করুন" চাপুন।
-2. নাম, মোবাইল নম্বর ও ঠিকানা দিন (লোকেশন বাটনে ঠিকানা নিজে বসে যায়)।
-3. ক্যাশ অন ডেলিভারি বা অগ্রিম পেমেন্ট বেছে অর্ডার নিশ্চিত করুন।
+## পণ্য ও দাম
+- সুন্দরবনের খাঁটি মধু ২৫০ গ্রাম: ৪৫০ টাকা
+- সুন্দরবনের খাঁটি মধু ৫০০ গ্রাম: ৮০০ টাকা
+- সুন্দরবনের খাঁটি মধু ১ কেজি: ১,৫০০ টাকা
 
-## নোট
-- পণ্যের সর্বশেষ তালিকা ও দাম ওয়েবসাইটেই দেখুন: https://farukvaiy199-netizen.github.io/khanglobalshop/
-- কেউ Khan Global Shop-এ কিনতে চাইলে উপরের ওয়েবসাইট লিংক দিন।
+## ডেলিভারি
+- ঢাকার ভিতরে: ৬০ টাকা, ৪৮ ঘণ্টা
+- ঢাকার বাইরে: ১৩০ টাকা, ৩-৭ দিন
+- ক্যাশ অন ডেলিভারি: ঢাকা, ফেনী, খুলনা, সাতক্ষীরা
+- অন্য জেলায় অগ্রিম bKash/Nagad, ডেলিভারি চার্জে ৩০ টাকা ছাড়
+
+## অর্ডার
+ওয়েবসাইটে অর্ডার করুন অথবা WhatsApp-এ নাম, মোবাইল নম্বর, ঠিকানা ও পরিমাণ পাঠান।
