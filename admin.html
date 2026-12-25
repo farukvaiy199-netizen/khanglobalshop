@@ -585,6 +585,9 @@ body{background:linear-gradient(160deg,#DDF3EA 0%,#E3F2FB 50%,#D5EBF8 100%) fixe
     <div class="form-group"><label>SMS ২ — কুরিয়ারের লেখা</label><textarea id="setSms2" rows="3"></textarea></div>
     <div class="form-group" style="font-size:12px;color:var(--ink-soft);">{order} = অর্ডার নং, {total} = মোট টাকা, {tracking} = ট্র্যাকিং আইডি</div>
     <button type="button" class="mini-btn primary" style="width:100%; padding:12px;" onclick="saveSmsSettings()">SMS সেটিংস সেভ করুন</button>
+    <div class="sec-head" style="margin-top:20px;"><h3 style="font-size:15px;">📋 পাঠানো SMS-এর রেকর্ড</h3></div>
+    <div id="smsLogList" style="font-size:12.5px;"></div>
+    <button type="button" class="mini-btn" style="width:100%; padding:10px; margin-top:8px;" onclick="downloadSmsLog()">⬇️ SMS রেকর্ড ডাউনলোড (CSV)</button>
 </div>
 <div class="set-page" id="sp_security" style="display:none;">
     <div class="form-group"><label>নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label><input id="setNewPassword" type="password" placeholder="নতুন পাসওয়ার্ড লিখুন" autocomplete="new-password"></div>
@@ -1156,12 +1159,15 @@ const SMS_DEF1='Khan Global Shop: আপনার অর্ডার {order} ক
 const SMS_DEF2='Khan Global Shop: আপনার অর্ডার {order} কুরিয়ারে পাঠানো হয়েছে। ট্র্যাকিং আইডি: {tracking}। মোট ৳{total}। ধন্যবাদ!';
 function loadSmsSettings(){ const k=document.getElementById('setSmsApiKey'); if(k) k.value=localStorage.getItem('kgs_sms_api_key')||''; const c=document.getElementById('setCallApiKey'); if(c) c.value=localStorage.getItem('kgs_call_api_key')||''; const a=document.getElementById('setSms1'); if(a) a.value=localStorage.getItem('kgs_sms1')||SMS_DEF1; const b=document.getElementById('setSms2'); if(b) b.value=localStorage.getItem('kgs_sms2')||SMS_DEF2; }
 function saveSmsSettings(){ localStorage.setItem('kgs_sms_api_key', document.getElementById('setSmsApiKey').value.trim()); localStorage.setItem('kgs_call_api_key', document.getElementById('setCallApiKey').value.trim()); localStorage.setItem('kgs_sms1', document.getElementById('setSms1').value.trim()||SMS_DEF1); localStorage.setItem('kgs_sms2', document.getElementById('setSms2').value.trim()||SMS_DEF2); toast('SMS সেটিংস সেভ হয়েছে ✓'); }
-document.addEventListener('DOMContentLoaded', loadSmsSettings); setTimeout(loadSmsSettings,500);
+function renderSmsLog(){ const el=document.getElementById('smsLogList'); if(!el) return; const log=JSON.parse(localStorage.getItem('kgs_sms_log')||'[]'); el.innerHTML=log.length?log.slice().reverse().map(x=>'<div style="border-bottom:1px solid var(--line);padding:8px 0;"><b>'+x.order+'</b> · '+x.phone+' · '+x.time+'<br>'+x.msg+'</div>').join(''):'এখনো কোনো SMS পাঠানো হয়নি।'; }
+function downloadSmsLog(){ const log=JSON.parse(localStorage.getItem('kgs_sms_log')||'[]'); const csv='time,order,phone,message\n'+log.map(x=>[x.time,x.order,x.phone,'"'+String(x.msg).replaceAll('"','""')+'"'].join(',')).join('\n'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='sms-record.csv'; a.click(); }
+document.addEventListener('DOMContentLoaded', ()=>{loadSmsSettings(); renderSmsLog();}); setTimeout(()=>{loadSmsSettings(); renderSmsLog();},500);
 function sendOrderSms(id,type){
   const o=window._currentOrderForPrint; if(!o) return;
   const trk = o.steadfastTrackingId || o.pathaoConsignmentId || o.courierOrderId || '';
   const tpl = type==='received' ? (localStorage.getItem('kgs_sms1')||SMS_DEF1) : (localStorage.getItem('kgs_sms2')||SMS_DEF2);
   const msg = tpl.replaceAll('{order}',o.id).replaceAll('{total}',o.total).replaceAll('{tracking}',trk||'শীঘ্রই জানানো হবে');
+  const log=JSON.parse(localStorage.getItem('kgs_sms_log')||'[]'); log.push({time:new Date().toLocaleString('en-GB'),order:o.id,phone:o.phone,msg}); localStorage.setItem('kgs_sms_log',JSON.stringify(log)); renderSmsLog();
   window.location.href = 'sms:'+o.phone+'?&body='+encodeURIComponent(msg);
 }
 async function updateOrder(id){
