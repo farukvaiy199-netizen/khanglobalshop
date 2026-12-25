@@ -1162,13 +1162,35 @@ function saveSmsSettings(){ localStorage.setItem('kgs_sms_api_key', document.get
 function renderSmsLog(){ const el=document.getElementById('smsLogList'); if(!el) return; const log=JSON.parse(localStorage.getItem('kgs_sms_log')||'[]'); el.innerHTML=log.length?log.slice().reverse().map(x=>'<div style="border-bottom:1px solid var(--line);padding:8px 0;"><b>'+x.order+'</b> · '+x.phone+' · '+x.time+'<br>'+x.msg+'</div>').join(''):'এখনো কোনো SMS পাঠানো হয়নি।'; }
 function downloadSmsLog(){ const log=JSON.parse(localStorage.getItem('kgs_sms_log')||'[]'); const csv='time,order,phone,message\n'+log.map(x=>[x.time,x.order,x.phone,'"'+String(x.msg).replaceAll('"','""')+'"'].join(',')).join('\n'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='sms-record.csv'; a.click(); }
 document.addEventListener('DOMContentLoaded', ()=>{loadSmsSettings(); renderSmsLog();}); setTimeout(()=>{loadSmsSettings(); renderSmsLog();},500);
-function sendOrderSms(id,type){
+async function sendOrderSms(id,type){
   const o=window._currentOrderForPrint; if(!o) return;
   const trk = o.steadfastTrackingId || o.pathaoConsignmentId || o.courierOrderId || '';
   const tpl = type==='received' ? (localStorage.getItem('kgs_sms1')||SMS_DEF1) : (localStorage.getItem('kgs_sms2')||SMS_DEF2);
   const msg = tpl.replaceAll('{order}',o.id).replaceAll('{total}',o.total).replaceAll('{tracking}',trk||'শীঘ্রই জানানো হবে');
+  const key=localStorage.getItem('kgs_sms_api_key')||'';
+  if(key){
+    try{
+      let to=String(o.phone).replace(/[^0-9]/g,''); if(to.startsWith('0')) to='88'+to; if(!to.startsWith('+')) to='+'+to;
+      const r=await fetch('https://api.nishchit.tech/v1/messages',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':o.id+'-'+type+'-'+Date.now()},body:JSON.stringify({to,body:msg,reference:o.id})});
+      if(!r.ok) throw new Error(r.status);
+      toast('SMS অটোমেটিক পাঠানো হয়েছে ✓');
+    }catch(e){ toast('⚠️ SMS যায়নি — API Key/ব্যালান্স দেখুন'); return; }
+  } else {
+    window.location.href = 'sms:'+o.phone+'?&body='+encodeURIComponent(msg);
+  }
   const log=JSON.parse(localStorage.getItem('kgs_sms_log')||'[]'); log.push({time:new Date().toLocaleString('en-GB'),order:o.id,phone:o.phone,msg}); localStorage.setItem('kgs_sms_log',JSON.stringify(log)); renderSmsLog();
-  window.location.href = 'sms:'+o.phone+'?&body='+encodeURIComponent(msg);
+}
+async function autoSmsForOrder(orderId,type,tracking){
+  try{
+    const key=localStorage.getItem('kgs_sms_api_key')||''; if(!key) return;
+    const doc=await fireDb.doc(`${ORDERS_COL}/${orderId}`).get(); if(!doc.exists) return; const o=doc.data(); o.id=orderId;
+    const trk=tracking||o.steadfastTrackingId||o.pathaoConsignmentId||o.courierOrderId||'';
+    const tpl=type==='received'?(localStorage.getItem('kgs_sms1')||SMS_DEF1):(localStorage.getItem('kgs_sms2')||SMS_DEF2);
+    const msg=tpl.replaceAll('{order}',o.id).replaceAll('{total}',o.total).replaceAll('{tracking}',trk||'শীঘ্রই জানানো হবে');
+    let to=String(o.phone).replace(/[^0-9]/g,''); if(to.startsWith('0')) to='88'+to; if(!to.startsWith('+')) to='+'+to;
+    const r=await fetch('https://api.nishchit.tech/v1/messages',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':o.id+'-'+type+'-'+trk},body:JSON.stringify({to,body:msg,reference:o.id})});
+    if(r.ok){ const log=JSON.parse(localStorage.getItem('kgs_sms_log')||'[]'); log.push({time:new Date().toLocaleString('en-GB'),order:o.id,phone:o.phone,msg}); localStorage.setItem('kgs_sms_log',JSON.stringify(log)); toast('কুরিয়ার SMS অটোমেটিক গেছে ✓'); }
+  }catch(e){}
 }
 async function updateOrder(id){
   const newStatus = document.getElementById('orderStatusChange').value;
@@ -1222,7 +1244,7 @@ async function sendOrderToSteadfast(orderId){
     if(res.ok && data && data.consignment){
       const trackingId = data.consignment.tracking_code || data.consignment.consignment_id || '';
       try{
-        await fireDb.doc(`${ORDERS_COL}/${orderId}`).update({ courier:'Steadfast Courier', steadfastTrackingId: trackingId });
+        await fireDb.doc(`${ORDERS_COL}/${orderId}`).update({ courier:'Steadfast Courier', steadfastTrackingId: trackingId }); autoSmsForOrder(orderId,'shipped',trackingId);
       }catch(e){}
       toast('অর্ডার স্টেডফাস্টে পাঠানো হয়েছে ✓');
       viewOrder(orderId);
@@ -2294,7 +2316,7 @@ async function sendOrderToPathao(orderId){
     let data = null; try{ data = await res.json(); }catch(e){}
     const cid = data && data.data && (data.data.consignment_id || data.data.consignmentId);
     if(res.ok && cid){
-      try{ await fireDb.doc(`${ORDERS_COL}/${orderId}`).update({ courier:'Pathao Courier', pathaoConsignmentId:String(cid) }); await markProcessingIfPending(orderId); }catch(e){}
+      try{ await fireDb.doc(`${ORDERS_COL}/${orderId}`).update({ courier:'Pathao Courier', pathaoConsignmentId:String(cid) }); await markProcessingIfPending(orderId); autoSmsForOrder(orderId,'shipped',String(cid)); }catch(e){}
       toast('অর্ডার পাঠাও-এ পাঠানো হয়েছে ✓');
       viewOrder(orderId); renderAdminOrders();
     }else{
@@ -2624,7 +2646,7 @@ sendOrderToSteadfast = async function(orderId){
     const data = r && r.data;
     if(r && r.res.ok && data && data.consignment){
       const trackingId = data.consignment.tracking_code || data.consignment.consignment_id || '';
-      try{ await fireDb.doc(`${ORDERS_COL}/${orderId}`).update({ courier:'Steadfast Courier', steadfastTrackingId: trackingId, steadfastConsignmentId: String(data.consignment.consignment_id || '') }); await markProcessingIfPending(orderId); }catch(e){}
+      try{ await fireDb.doc(`${ORDERS_COL}/${orderId}`).update({ courier:'Steadfast Courier', steadfastTrackingId: trackingId, steadfastConsignmentId: String(data.consignment.consignment_id || '') }); await markProcessingIfPending(orderId); autoSmsForOrder(orderId,'shipped',trackingId); }catch(e){}
       toast('অর্ডার স্টেডফাস্টে পাঠানো হয়েছে ✓'); viewOrder(orderId); renderAdminOrders();
     }else{
       const code = r ? r.res.status : 0;
