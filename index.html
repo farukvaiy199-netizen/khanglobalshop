@@ -4215,6 +4215,7 @@ if(typeof module !== 'undefined') module.exports = FZ;
 
   /* ---------- মুখে উত্তর (Text-to-Speech) ---------- */
   var cachedVoices = [], speechPrimed = false, resumeTimer = null;
+  var ttsAudio = null, ttsAudioPrimed = false;
   function refreshVoices(){
     if(!('speechSynthesis' in window)) return cachedVoices;
     try{
@@ -4234,8 +4235,38 @@ if(typeof module !== 'undefined') module.exports = FZ;
     /* বাংলা ভয়েস না থাকলে যেকোনো ভয়েসেই বলুক — চুপ থাকার চেয়ে ভালো */
     return voices.filter(function(v){ return v.default; })[0] || voices[0];
   }
+  /* ফোনে সত্যিকারের বাংলা ভয়েস আছে কিনা */
+  function hasBengaliVoice(){
+    return refreshVoices().some(function(v){
+      return /^bn/i.test(v.lang || '') || /bengali|বাংলা/i.test(v.name || '');
+    });
+  }
+  /* অনলাইন বাংলা অডিওর জন্য একটাই Audio এলিমেন্ট বারবার ব্যবহার —
+     ব্যবহারকারীর চাপে একবার আনলক হলে পরের উত্তরগুলোও বাজে */
+  function getTtsAudio(){
+    if(!ttsAudio){ ttsAudio = new Audio(); ttsAudio.preload = 'auto'; }
+    return ttsAudio;
+  }
+  function stopTtsAudio(){
+    if(ttsAudio){
+      try{ ttsAudio.pause(); }catch(e){}
+      ttsAudio.onended = null; ttsAudio.onerror = null; ttsAudio.onplaying = null;
+    }
+  }
   /* ব্যবহারকারীর চাপের মুহূর্তেই TTS আনলক করা (Android/Chrome-এ জরুরি) */
   function primeSpeech(){
+    /* অনলাইন অডিওও চাপের মুহূর্তে আনলক করা (autoplay বাধা এড়াতে) */
+    try{
+      if(!ttsAudioPrimed){
+        ttsAudioPrimed = true;
+        var a = getTtsAudio();
+        a.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+        var p = a.play();
+        if(p && p.then) p.then(function(){
+          if(a.src.indexOf('data:') === 0) a.pause();
+        }).catch(function(){});
+      }
+    }catch(e){}
     if(!('speechSynthesis' in window)) return;
     try{
       refreshVoices();
@@ -4267,23 +4298,25 @@ if(typeof module !== 'undefined') module.exports = FZ;
     });
     return chunks.length ? chunks : [String(text)];
   }
-  function speak(text, done){
+  function speakViaSynth(text, done, seq, onTotalFail){
     if(!('speechSynthesis' in window)){
+      if(onTotalFail){ onTotalFail(); return; }
       logSpeechError('not-supported');
+      speaking = false;
       if(done) done();
       return;
     }
     var synth = window.speechSynthesis;
-    var seq = ++speakSeq;
     speaking = true;
-    /* বলার আগে মাইক বন্ধ — recognition যেন TTS আটকে না দেয় / নিজের গলা না শোনে */
-    if(rec && listening){ try{ rec.abort(); }catch(e){} listening = false; }
     var chunks = chunkText(text);
     var idx = 0, finished = false, retried = false, errorLogged = false;
+    var anyStarted = false, hadError = false;
     function finish(){
       if(finished || seq !== speakSeq) return;
       finished = true; speaking = false;
       clearInterval(resumeTimer); resumeTimer = null;
+      /* একটা শব্দও বের হয়নি — অন্য পথে চেষ্টা হোক, সতর্কবার্তা এখন নয় */
+      if(onTotalFail && !anyStarted && hadError){ onTotalFail(); return; }
       if(done) done();
     }
     function speakChunk(){
@@ -4308,7 +4341,8 @@ if(typeof module !== 'undefined') module.exports = FZ;
           return;
         }
         advanced = true;
-        if(err && err !== 'interrupted' && err !== 'canceled' && !errorLogged){
+        if(err) hadError = true;
+        if(err && err !== 'interrupted' && err !== 'canceled' && !errorLogged && !onTotalFail){
           errorLogged = true;
           logSpeechError(err);
         }
@@ -4316,7 +4350,7 @@ if(typeof module !== 'undefined') module.exports = FZ;
         speakChunk();
       }
       u.onstart = function(){
-        started = true;
+        started = true; anyStarted = true;
         if(seq === speakSeq) setStatus('🔊 বলছি...');
       };
       u.onend = function(){ advance(null); };
@@ -4352,6 +4386,92 @@ if(typeof module !== 'undefined') module.exports = FZ;
       if(seq === speakSeq && speaking){ try{ synth.resume(); }catch(e){} }
     }, 5000);
     speakChunk();
+  }
+
+  /* ফোনে বাংলা TTS না থাকলে অনলাইন বাংলা অডিও (Google Translate TTS) —
+     ১৮০ অক্ষরের টুকরোয় ভাগ করে একটার পর একটা বাজানো হয়।
+     ব্যর্থ হলে বাকি অংশটা onFail-এ ফেরত যায় (speechSynthesis ফলব্যাক)। */
+  function speakViaGoogle(text, done, seq, onFail){
+    var clean = String(text)
+      .replace(/[\uD83C-\uD83E][\uDC00-\uDFFF]|[\u2600-\u27BF\uFE0F]/g, '')
+      .replace(/\s+/g, ' ').trim();
+    var chunks = chunkText(clean || String(text));
+    var idx = 0, finished = false;
+    speaking = true;
+    function finish(){
+      if(finished || seq !== speakSeq) return;
+      finished = true; speaking = false;
+      if(done) done();
+    }
+    function fail(){
+      if(finished || seq !== speakSeq) return;
+      finished = true;
+      stopTtsAudio();
+      var rest = chunks.slice(idx).join(' ');
+      try{ console.warn('[voice-assistant] online Bengali audio failed, falling back'); }catch(e){}
+      if(onFail) onFail(rest);
+      else { speaking = false; if(done) done(); }
+    }
+    function playChunk(){
+      if(finished || seq !== speakSeq) return;
+      if(idx >= chunks.length){ finish(); return; }
+      var chunk = chunks[idx];
+      var audio = getTtsAudio();
+      var advanced = false, playing = false;
+      function advance(){
+        if(advanced || finished || seq !== speakSeq) return;
+        advanced = true; idx++;
+        playChunk();
+      }
+      audio.onplaying = function(){
+        playing = true;
+        if(seq === speakSeq) setStatus('🔊 বলছি...');
+      };
+      audio.onended = advance;
+      audio.onerror = function(){ if(!advanced) fail(); };
+      audio.src = 'https://translate.google.com/translate_tts?ie=UTF-8&tl=bn&client=tw-ob&q=' +
+        encodeURIComponent(chunk);
+      var p;
+      try{ p = audio.play(); }catch(e){ fail(); return; }
+      if(p && p.catch) p.catch(function(){ if(!advanced && !playing) fail(); });
+      /* নেট ধীর হলে/অডিও আটকে গেলে অনন্ত অপেক্ষা নয় — ফলব্যাকে যাওয়া */
+      setTimeout(function(){
+        if(!playing && !advanced && seq === speakSeq) fail();
+      }, 7000);
+      /* onended না এলে নিরাপত্তা টাইমার — অডিওর দৈর্ঘ্যের চেয়ে লম্বা */
+      setTimeout(function(){
+        if(playing && !advanced && seq === speakSeq) advance();
+      }, Math.max(10000, chunk.length * 350));
+    }
+    playChunk();
+  }
+
+  function speak(text, done){
+    /* মুখে বলার সময় WhatsApp-এর সঠিক বাংলা উচ্চারণ */
+    text = String(text || '').replace(/WhatsApp/gi, 'হোয়াটসঅ্যাপ');
+    var seq = ++speakSeq;
+    speaking = true;
+    /* আগের অনলাইন অডিও থামানো + মাইক বন্ধ — নিজের গলা নিজে শুনবে না।
+       speechSynthesis এখানে cancel নয়: cancel-এর ঠিক পরেই speak() দিলে
+       Chrome নতুন utterance গিলে ফেলে — সেটা speakViaSynth নিজে সামলায়। */
+    stopTtsAudio();
+    if(rec && listening){ try{ rec.abort(); }catch(e){} listening = false; }
+    if(hasBengaliVoice()){
+      /* বাংলা ভয়েস আছে — সেটাই আগে; পুরোপুরি ব্যর্থ হলে অনলাইন অডিও */
+      speakViaSynth(text, done, seq, function(){
+        speakViaGoogle(text, done, seq, function(rest){
+          speakViaSynth(rest, done, seq, null);
+        });
+      });
+    } else {
+      /* বাংলা ভয়েস নেই — অনলাইন বাংলা অডিও; ব্যর্থ হলে speechSynthesis */
+      if('speechSynthesis' in window){
+        try{ window.speechSynthesis.cancel(); }catch(e){}
+      }
+      speakViaGoogle(text, done, seq, function(rest){
+        speakViaSynth(rest, done, seq, null);
+      });
+    }
   }
 
   /* ---------- পণ্য খোঁজা ---------- */
@@ -4470,6 +4590,10 @@ if(typeof module !== 'undefined') module.exports = FZ;
       });
     }
 
+    /* নাম জিজ্ঞেস করলে */
+    if(/(তোমার নাম|আপনার নাম|নাম কী|নাম কি|তুমি কে|আপনি কে|who are you|your name)/.test(t)){
+      return finish('আমি ফারুকের Ex গার্লফ্রেন্ড সাদিয়া।');
+    }
     /* বিদায় / ধন্যবাদ */
     if(/(বিদায়|ধন্যবাদ|থ্যাংক|bye|thanks)/.test(t) && !/(দাম|আছে|ডেলিভারি|অর্ডার)/.test(t)){
       reply = 'ধন্যবাদ! আবার দরকার হলে মাইক বাটনে চাপ দিয়ে ডাকবেন। ভালো থাকবেন।';
@@ -4681,6 +4805,13 @@ if(typeof module !== 'undefined') module.exports = FZ;
   }
   function stopSession(sayBye){
     sessionOn = false;
+    /* চলমান বলা বাতিল — অনলাইন অডিওসহ (বিদায়ের কথা পরে নতুন করে বলা হবে) */
+    speakSeq++;
+    speaking = false;
+    stopTtsAudio();
+    if('speechSynthesis' in window){
+      try{ window.speechSynthesis.cancel(); }catch(e){}
+    }
     clearInterval(tickTimer);
     timerEl.style.display = 'none';
     fab.classList.remove('va-live');
