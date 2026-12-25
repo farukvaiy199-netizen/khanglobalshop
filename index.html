@@ -4203,26 +4203,144 @@ if(typeof module !== 'undefined') module.exports = FZ;
   }
 
   /* ---------- মুখে উত্তর (Text-to-Speech) ---------- */
-  function speak(text, done){
-    if(!('speechSynthesis' in window)){ if(done) done(); return; }
+  var cachedVoices = [], speechPrimed = false, resumeTimer = null;
+  function refreshVoices(){
+    if(!('speechSynthesis' in window)) return cachedVoices;
     try{
-      window.speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text);
-      u.lang = 'bn-BD'; u.rate = 0.95;
-      var voices = window.speechSynthesis.getVoices() || [];
-      var bn = voices.filter(function(v){ return /^bn/i.test(v.lang || ''); })[0];
-      if(bn) u.voice = bn;
-      speaking = true;
-      var seq = ++speakSeq, finished = false;
-      var finish = function(){
-        if(finished || seq !== speakSeq) return;
-        finished = true; speaking = false; if(done) done();
+      var v = window.speechSynthesis.getVoices() || [];
+      if(v.length) cachedVoices = v;
+    }catch(e){}
+    return cachedVoices;
+  }
+  function pickVoice(forceFallback){
+    var voices = refreshVoices();
+    if(!voices.length) return null;
+    if(!forceFallback){
+      var bn = voices.filter(function(v){ return /^bn[-_]/i.test(v.lang || ''); })[0]
+        || voices.filter(function(v){ return /^bn/i.test(v.lang || '') || /bengali|বাংলা/i.test(v.name || ''); })[0];
+      if(bn) return bn;
+    }
+    /* বাংলা ভয়েস না থাকলে যেকোনো ভয়েসেই বলুক — চুপ থাকার চেয়ে ভালো */
+    return voices.filter(function(v){ return v.default; })[0] || voices[0];
+  }
+  /* ব্যবহারকারীর চাপের মুহূর্তেই TTS আনলক করা (Android/Chrome-এ জরুরি) */
+  function primeSpeech(){
+    if(!('speechSynthesis' in window)) return;
+    try{
+      refreshVoices();
+      window.speechSynthesis.resume();
+      if(!speechPrimed){
+        speechPrimed = true;
+        var u = new SpeechSynthesisUtterance(' ');
+        u.lang = 'bn-BD'; u.volume = 0;
+        window.speechSynthesis.speak(u);
+      }
+    }catch(e){}
+  }
+  function logSpeechError(err){
+    try{ console.warn('[voice-assistant] speechSynthesis error:', err); }catch(e){}
+    addMsg('অ্যাসিস্ট্যান্ট', '⚠️ ভয়েসে বলা যায়নি (' + err + ') — উত্তরটা লেখা আছে, পড়ে নিন। ফোনের সেটিংসে বাংলা Text-to-Speech চালু আছে কিনা দেখুন।');
+  }
+  function chunkText(text){
+    var parts = String(text).match(/[^।.!?\n]+[।.!?]+|[^।.!?\n]+$/g) || [String(text)];
+    var chunks = [];
+    parts.forEach(function(part){
+      part = part.trim();
+      while(part.length > 180){
+        var cut = part.lastIndexOf(' ', 180);
+        if(cut < 60) cut = 180;
+        chunks.push(part.slice(0, cut).trim());
+        part = part.slice(cut).trim();
+      }
+      if(part) chunks.push(part);
+    });
+    return chunks.length ? chunks : [String(text)];
+  }
+  function speak(text, done){
+    if(!('speechSynthesis' in window)){
+      logSpeechError('not-supported');
+      if(done) done();
+      return;
+    }
+    var synth = window.speechSynthesis;
+    var seq = ++speakSeq;
+    speaking = true;
+    /* বলার আগে মাইক বন্ধ — recognition যেন TTS আটকে না দেয় / নিজের গলা না শোনে */
+    if(rec && listening){ try{ rec.abort(); }catch(e){} listening = false; }
+    var chunks = chunkText(text);
+    var idx = 0, finished = false, retried = false, errorLogged = false;
+    function finish(){
+      if(finished || seq !== speakSeq) return;
+      finished = true; speaking = false;
+      clearInterval(resumeTimer); resumeTimer = null;
+      if(done) done();
+    }
+    function speakChunk(){
+      if(finished || seq !== speakSeq) return;
+      if(idx >= chunks.length){ finish(); return; }
+      var chunk = chunks[idx];
+      var voice = pickVoice(retried);
+      var u = new SpeechSynthesisUtterance(chunk);
+      /* বাংলা ভয়েস থাকলে bn-BD; ফলব্যাক ভয়েস হলে তার নিজের ভাষা
+         (ভুল ভাষা দিলে Android TTS অনেক সময় চুপচাপ ব্যর্থ হয়) */
+      u.lang = (voice && !/^bn/i.test(voice.lang || '')) ? (voice.lang || 'bn-BD') : 'bn-BD';
+      u.rate = 0.95; u.pitch = 1; u.volume = 1;
+      if(voice) u.voice = voice;
+      var started = false, advanced = false;
+      function advance(err){
+        if(advanced || finished || seq !== speakSeq) return;
+        /* প্রথমবার ব্যর্থ হলে ফলব্যাক ভয়েসে একবার আবার চেষ্টা */
+        if(err && !started && !retried){
+          retried = true;
+          try{ synth.cancel(); }catch(e){}
+          setTimeout(function(){ if(seq === speakSeq && !finished) speakChunk(); }, 120);
+          return;
+        }
+        advanced = true;
+        if(err && err !== 'interrupted' && err !== 'canceled' && !errorLogged){
+          errorLogged = true;
+          logSpeechError(err);
+        }
+        idx++;
+        speakChunk();
+      }
+      u.onstart = function(){
+        started = true;
+        if(seq === speakSeq) setStatus('🔊 বলছি...');
       };
-      u.onend = u.onerror = finish;
-      window.speechSynthesis.speak(u);
-      /* কিছু ব্রাউজারে onend আসে না — নিরাপত্তা টাইমার */
-      setTimeout(finish, Math.max(4000, text.length * 140));
-    }catch(e){ speaking = false; if(done) done(); }
+      u.onend = function(){ advance(null); };
+      u.onerror = function(ev){ advance((ev && ev.error) || 'unknown'); };
+      function go(){
+        if(finished || seq !== speakSeq) return;
+        try{
+          synth.resume(); /* paused অবস্থায় আটকে থাকলে ছাড়ানো */
+          synth.speak(u);
+          synth.resume();
+        }catch(e){ advance('speak-failed'); return; }
+        /* শুরুই না হলে (onstart আসেনি) ফলব্যাক ভয়েসে retry */
+        setTimeout(function(){
+          if(!started && !advanced && seq === speakSeq) advance('not-started');
+        }, 1800);
+        /* onend না এলে নিরাপত্তা টাইমার — তবে আসল বলার সময়ের চেয়ে লম্বা */
+        setTimeout(function(){
+          if(started && !advanced && seq === speakSeq) advance(null);
+        }, Math.max(6000, chunk.length * 220));
+      }
+      /* cancel()-এর ঠিক পরেই speak() দিলে Chrome/Android নতুন utterance
+         গিলে ফেলে — আগেরটা চললে cancel করে একটু পরে বলা */
+      if(synth.speaking || synth.pending){
+        try{ synth.cancel(); }catch(e){}
+        setTimeout(go, 100);
+      } else {
+        go();
+      }
+    }
+    /* লম্বা বলায় Chrome মাঝপথে pause হয়ে যায় — মাঝে মাঝে resume */
+    clearInterval(resumeTimer);
+    resumeTimer = setInterval(function(){
+      if(seq === speakSeq && speaking){ try{ synth.resume(); }catch(e){} }
+    }, 5000);
+    speakChunk();
   }
 
   /* ---------- পণ্য খোঁজা ---------- */
@@ -4454,7 +4572,7 @@ if(typeof module !== 'undefined') module.exports = FZ;
     setStatus('আবার কথা বলতে মাইক বাটনে চাপ দিন।');
   }
 
-  fab.addEventListener('click', startSession);
+  fab.addEventListener('click', function(){ primeSpeech(); startSession(); });
   document.getElementById('vaClose').addEventListener('click', function(){
     stopSession(false);
     if('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -4462,6 +4580,7 @@ if(typeof module !== 'undefined') module.exports = FZ;
   });
   document.getElementById('vaForm').addEventListener('submit', function(ev){
     ev.preventDefault();
+    primeSpeech();
     var input = document.getElementById('vaInput');
     var q = input.value.trim();
     if(!q) return;
@@ -4473,13 +4592,16 @@ if(typeof module !== 'undefined') module.exports = FZ;
   document.getElementById('vaChips').addEventListener('click', function(ev){
     var btn = ev.target.closest ? ev.target.closest('button[data-q]') : null;
     if(!btn) return;
+    primeSpeech();
     if(rec && listening){ try{ rec.abort(); }catch(e){} listening = false; }
     answer(btn.getAttribute('data-q'));
   });
   if('speechSynthesis' in window){
-    window.speechSynthesis.getVoices(); /* বাংলা ভয়েস আগেই লোড করে রাখা */
-    if(typeof window.speechSynthesis.onvoiceschanged !== 'undefined'){
-      window.speechSynthesis.onvoiceschanged = function(){ window.speechSynthesis.getVoices(); };
+    refreshVoices(); /* ভয়েস আগেই লোড করে রাখা — প্রথমবার তালিকা খালি থাকে */
+    if(typeof window.speechSynthesis.addEventListener === 'function'){
+      window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+    } else if(typeof window.speechSynthesis.onvoiceschanged !== 'undefined'){
+      window.speechSynthesis.onvoiceschanged = refreshVoices;
     }
   }
 })();
