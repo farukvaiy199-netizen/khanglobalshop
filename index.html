@@ -4150,6 +4150,17 @@ if(typeof module !== 'undefined') module.exports = FZ;
       'শেষে “অর্ডার নিশ্চিত করুন” চাপুন। সাইন-ইন চাইলে Google দিয়ে সাইন-ইন করুন। অর্ডার পেলে আমরা ফোনে নিশ্চিত করে পাঠিয়ে দেব।',
       'ডেলিভারি: ঢাকার ভিতরে ৬০ টাকা, ৪৮ ঘণ্টা। ঢাকার বাইরে ১৩০ টাকা, ৩ থেকে ৭ দিন।'
     ]
+    ,
+    contact: 'আমাদের WhatsApp নম্বর ০১৪০০-৭৭৮৪৮২। কল বা WhatsApp-এ মেসেজ করতে পারেন। সাপোর্ট নম্বর ০১৭৯২-৮৭২২০৯।',
+    address: 'আমাদের ঠিকানা: ঘড়িলাল, চরমুখা, দক্ষিণ বেদকাশী, কয়রা, খুলনা। তবে আমরা অনলাইন শপ, সারা বাংলাদেশে কুরিয়ারে ডেলিভারি দিই।',
+    purity: 'আমাদের মধু সুন্দরবনের খাঁটি মধু। কোনো চিনি বা ভেজাল মেশানো হয় না। মধু জমে গেলে ভয় পাবেন না, খাঁটি মধু ঠান্ডায় জমতেই পারে, এটা নষ্ট হওয়া নয়।',
+    usage: 'মধু সকালে হালকা গরম পানির সাথে, বা রাতে হালকা গরম দুধের সাথে খেতে পারেন। গরম চায়ে দিলে চা একটু ঠান্ডা করে তারপর দিন। এক বছরের কম বয়সী বাচ্চাকে মধু দেবেন না। ডায়াবেটিস থাকলে ডাক্তারের পরামর্শ নিন।',
+    storage: 'মধু ফ্রিজে রাখবেন না, ঘরের স্বাভাবিক তাপমাত্রায় ঢাকনা বন্ধ করে রাখুন। ভেজা চামচ জারে ঢোকাবেন না, শুকনো চামচ ব্যবহার করুন। মধু জমে গেলে হালকা গরম পানিতে জার বসালে আবার তরল হবে।',
+    returns: 'পণ্য হাতে পাওয়ার ৭ দিনের মধ্যে ত্রুটিপূর্ণ, ভুল বা ক্ষতিগ্রস্ত পণ্য পেলে জানাবেন। যাচাইয়ের পর বদলে দেওয়া হবে বা টাকা ফেরত দেওয়া হবে। রিফান্ড সাধারণত ৩ থেকে ৭ কর্মদিবসে বিকাশ বা নগদে পাঠানো হয়। ডেলিভারিম্যানের সামনে পণ্য দেখে নিন।',
+    tracking: 'অর্ডারের পর আমরা ফোনে নিশ্চিত করে কুরিয়ারে পাঠাই, তখন ট্র্যাকিং নম্বর SMS-এ পাবেন। অর্ডার কোথায় আছে জানতে WhatsApp ০১৪০০-৭৭৮৪৮২ নম্বরে অর্ডার নম্বরটা পাঠান।',
+    discount: 'অগ্রিম পেমেন্টে ডেলিভারি চার্জে ৩০ টাকা ছাড়। আর ২,০০০ টাকা বা তার বেশি অর্ডারে ডেলিভারি সম্পূর্ণ ফ্রি।',
+    payment: 'পেমেন্ট করা যায় ক্যাশ অন ডেলিভারি, বিকাশ আর নগদে। ক্যাশ অন ডেলিভারি শুধু ঢাকা, ফেনী, খুলনা আর সাতক্ষীরায়। অন্য জেলায় বিকাশ বা নগদে অগ্রিম পাঠাতে হবে, তাতে ডেলিভারিতে ৩০ টাকা ছাড় পাবেন।',
+    sizeAdvice: 'প্রথমবার হলে ৫০০ গ্রাম নিন, দাম ৮০০ টাকা। পরিবারের সবাই মিলে খেলে ১ কেজি ভালো, ১,৫০০ টাকা, গ্রামপ্রতি সবচেয়ে সাশ্রয়ী। অল্প করে চেখে দেখতে চাইলে ২৫০ গ্রাম ৪৫০ টাকা।'
   };
   var SESSION_SECONDS = 90; /* একবারে সর্বোচ্চ দেড় মিনিট কথা */
 
@@ -4169,7 +4180,7 @@ if(typeof module !== 'undefined') module.exports = FZ;
       return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
     });
   }
-  function bnNum(n){ return String(n).replace(/[0-9]/g, function(d){ return '০১২৩৪৫৬৭৮৯'[d]; }); }
+  function bnNum(n){ var x=String(n); if(/^\d{4,}$/.test(x)) x=x.replace(/\B(?=(\d{3})+(?!\d))/g, ','); return x.replace(/[0-9]/g, function(d){ return '০১২৩৪৫৬৭৮৯'[d]; }); }
   function setStatus(text, listeningNow){
     statusEl.textContent = text;
     statusEl.className = 'va-status' + (listeningNow ? ' va-listening' : '');
@@ -4401,23 +4412,95 @@ if(typeof module !== 'undefined') module.exports = FZ;
     bodyEl.scrollTop = bodyEl.scrollHeight;
   }
 
+
   /* ---------- প্রশ্ন বুঝে উত্তর ---------- */
+  /* লেখা স্বাভাবিক করা: ইংরেজি/ভুল বানান -> বাংলা মূল শব্দ */
+  function normalizeQ(raw){
+    var t = ' ' + String(raw || '').toLowerCase() + ' ';
+    var map = [
+      [/\b(modhu|madhu|honey)\b/g,'মধু'], [/\b(dam|daam|price|rate)\b/g,'দাম'],
+      [/\b(koto|kota)\b/g,'কত'], [/\b(ache|ase|achhe)\b/g,'আছে'],
+      [/\b(delivery|delivary|deliveri)\b/g,'ডেলিভারি'], [/\b(charge|charj)\b/g,'চার্জ'],
+      [/\b(cod|cash on delivery)\b/g,'ক্যাশ অন ডেলিভারি'],
+      [/\b(bkash|bikash)\b/g,'বিকাশ'], [/\b(nagad)\b/g,'নগদ'],
+      [/\b(order|ordar)\b/g,'অর্ডার'], [/\b(stock|stok)\b/g,'স্টক'],
+      [/\b(whatsapp|whatsap|watsapp)\b/g,'হোয়াটসঅ্যাপ'],
+      [/\b(phone|mobile|number|contact)\b/g,'ফোন'],
+      [/\b(address|thikana)\b/g,'ঠিকানা'], [/\b(return|refund|ferot)\b/g,'ফেরত'],
+      [/\b(track|tracking)\b/g,'ট্র্যাক'], [/\b(discount|offer|free)\b/g,'ছাড়'],
+      [/\b(payment|pay)\b/g,'পেমেন্ট'], [/\b(dhaka)\b/g,'ঢাকা'],
+      [/\b(feni)\b/g,'ফেনী'], [/\b(khulna)\b/g,'খুলনা'], [/\b(satkhira)\b/g,'সাতক্ষীরা'],
+      [/\b(chattogram|chittagong)\b/g,'চট্টগ্রাম'], [/\b(sylhet)\b/g,'সিলেট'],
+      [/\b(rajshahi)\b/g,'রাজশাহী'], [/\b(barishal|barisal)\b/g,'বরিশাল'],
+      [/\b(rangpur)\b/g,'রংপুর'], [/\b(cumilla|comilla)\b/g,'কুমিল্লা'],
+      [/\b(gazipur)\b/g,'গাজীপুর'], [/\b(narayanganj)\b/g,'নারায়ণগঞ্জ'],
+      [/ডেলিভারী/g,'ডেলিভারি'], [/অডার|আর্ডার|অর্ডর/g,'অর্ডার'], [/মদু/g,'মধু'],
+      [/বিকাস/g,'বিকাশ'], [/পেমেনট/g,'পেমেন্ট'], [/নাম্বার/g,'নম্বর'],
+      [/হোয়াটসাপ|হোয়াটসএপ/g,'হোয়াটসঅ্যাপ'], [/কতো/g,'কত'], [/ষ্টক/g,'স্টক'],
+      [/ক্যাশঅন/g,'ক্যাশ অন'], [/সি ও ডি/g,'ক্যাশ অন ডেলিভারি']
+    ];
+    map.forEach(function(pair){ t = t.replace(pair[0], pair[1]); });
+    return t;
+  }
+  var COD_DISTRICTS = ['ঢাকা','ফেনী','খুলনা','সাতক্ষীরা'];
+  var KNOWN_DISTRICTS = COD_DISTRICTS.concat(['চট্টগ্রাম','সিলেট','রাজশাহী','বরিশাল','রংপুর','কুমিল্লা','গাজীপুর','নারায়ণগঞ্জ','ময়মনসিংহ','যশোর','বগুড়া','টাঙ্গাইল','কুষ্টিয়া','দিনাজপুর','পাবনা','নোয়াখালী','কক্সবাজার','ঝিনাইদহ','বাগেরহাট','পিরোজপুর','ভোলা','পটুয়াখালী','জামালপুর','শেরপুর','নেত্রকোনা','কিশোরগঞ্জ','ব্রাহ্মণবাড়িয়া','চাঁদপুর','লক্ষ্মীপুর','হবিগঞ্জ','মৌলভীবাজার','সুনামগঞ্জ','নাটোর','সিরাজগঞ্জ','চাঁপাইনবাবগঞ্জ','নওগাঁ','জয়পুরহাট','গাইবান্ধা','কুড়িগ্রাম','লালমনিরহাট','নীলফামারী','পঞ্চগড়','ঠাকুরগাঁও','মেহেরপুর','চুয়াডাঙ্গা','মাগুরা','নড়াইল','গোপালগঞ্জ','মাদারীপুর','শরীয়তপুর','রাজবাড়ী','ফরিদপুর','মানিকগঞ্জ','মুন্সীগঞ্জ','নরসিংদী','রাঙ্গামাটি','খাগড়াছড়ি','বান্দরবান','মেহেরপুর']);
+  function detectDistrict(t){
+    for(var i=0;i<KNOWN_DISTRICTS.length;i++){ if(t.indexOf(KNOWN_DISTRICTS[i]) !== -1) return KNOWN_DISTRICTS[i]; }
+    return null;
+  }
   function answer(rawQ){
     var q = String(rawQ || '').trim();
     if(!q) return;
     addMsg('আপনি', q);
-    var t = q.toLowerCase();
+    var t = normalizeQ(q);
     var reply = '', product = null;
+    var district = detectDistrict(t);
+    var isHoney = /মধু/.test(t);
 
-    if(/(বিদায়|ধন্যবাদ|ঠিক আছে|আচ্ছা|বন্ধ কর|থামো|bye|thanks)/.test(t) && !/(দাম|আছে|ডেলিভারি)/.test(t)){
+    function finish(text, showHoney){
+      addMsg('অ্যাসিস্ট্যান্ট', text);
+      if(showHoney){
+        var h = findProducts('মধু').matches[0];
+        if(h){ showProductCard(h); if(typeof openProduct==='function') setTimeout(function(){ try{openProduct(h.id);}catch(e){} },350); }
+      }
+      setStatus('উত্তর দিচ্ছি...');
+      speak(text, function(){
+        if(sessionOn) listen();
+        else setStatus('আবার কথা বলতে মাইক বাটনে চাপ দিন।');
+      });
+    }
+
+    /* বিদায় / ধন্যবাদ */
+    if(/(বিদায়|ধন্যবাদ|থ্যাংক|bye|thanks)/.test(t) && !/(দাম|আছে|ডেলিভারি|অর্ডার)/.test(t)){
       reply = 'ধন্যবাদ! আবার দরকার হলে মাইক বাটনে চাপ দিয়ে ডাকবেন। ভালো থাকবেন।';
       addMsg('অ্যাসিস্ট্যান্ট', reply);
       speak(reply, function(){ stopSession(false); });
       return;
     }
+    /* সালাম / হ্যালো (শুধু অভিবাদন হলে) */
+    if(/(সালাম|হ্যালো|hello|আসসালামু|হাই)/.test(t) && !/(দাম|আছে|ডেলিভারি|অর্ডার|মধু|কত)/.test(t)){
+      return finish('ওয়ালাইকুম আসসালাম! খান গ্লোবাল শপে স্বাগতম। কী লাগবে বলুন — যেমন, মধু আছে নাকি, দাম কত, বা ডেলিভারি চার্জ কত?');
+    }
+    /* ট্র্যাকিং */
+    if(/(ট্র্যাক|অর্ডার.*(কোথায়|কবে|পৌঁছা|আসবে|পাব)|পার্সেল.*কোথায়|কুরিয়ার.*কোথায়)/.test(t)){
+      return finish(FACTS.tracking);
+    }
+    /* রিটার্ন / রিফান্ড */
+    if(/(ফেরত|রিটার্ন|রিফান্ড|বদলে|নষ্ট|ভাঙা|ক্ষতিগ্রস্ত|ভুল পণ্য)/.test(t)){
+      return finish(FACTS.returns);
+    }
+    /* যোগাযোগ / হোয়াটসঅ্যাপ / ফোন */
+    if(/(হোয়াটসঅ্যাপ|ফোন|যোগাযোগ|কল কর|মেসেজ কর|নম্বর)/.test(t) && !/(অর্ডার.*কীভাবে|কীভাবে.*অর্ডার)/.test(t)){
+      return finish(FACTS.contact);
+    }
+    /* ঠিকানা / দোকান কোথায় */
+    if(/(ঠিকানা|দোকান কোথায়|অফিস কোথায়|কোথায় আপনাদের|লোকেশন)/.test(t)){
+      return finish(FACTS.address);
+    }
+    /* অর্ডার ধাপে ধাপে */
     var wantsOrderSteps =
-      /(অর্ডার|order)/.test(t) && /(কীভাবে|কিভাবে|কেমন করে|করব|করতে|করি|নিয়ম|ধাপ|process|how|চাই)/.test(t) && !/(ট্র্যাক|track|বাতিল)/.test(t)
-      || /(কিনব|কিনতে|কেনা)/.test(t) && /(কীভাবে|কিভাবে|কেমন করে|how)/.test(t);
+      /অর্ডার/.test(t) && /(কীভাবে|কিভাবে|কেমন করে|করব|করতে|করি|নিয়ম|ধাপ|চাই|দেব|দিব)/.test(t) && !/(ট্র্যাক|বাতিল)/.test(t)
+      || /(কিনব|কিনতে|কেনা|নেব|নিতে)/.test(t) && /(কীভাবে|কিভাবে|কেমন করে)/.test(t);
     if(wantsOrderSteps){
       reply = orderStepsSpeech();
       addMsg('অ্যাসিস্ট্যান্ট', 'অবশ্যই! অর্ডার করা খুব সহজ — ধাপে ধাপে নিচে দিলাম, মুখেও বলে দিচ্ছি 👇');
@@ -4431,55 +4514,94 @@ if(typeof module !== 'undefined') module.exports = FZ;
       });
       return;
     }
-    if(/(ক্যাশ|cod|পেমেন্ট|বিকাশ|নগদ|অগ্রিম|টাকা দেব|পরিশোধ)/.test(t)){
-      reply = FACTS.cod;
-    } else if(/(ডেলিভারি|delivery|পৌঁছা|কুরিয়ার|চার্জ)/.test(t)){
-      reply = FACTS.delivery;
-    } else {
-      var found = findProducts(q);
-      var isHoney = /(মধু|honey|modhu)/.test(t);
-      if(found.matches.length){
-        product = found.matches[0];
-        var inStock = (product.stock || 0) > 0;
-        if(isHoney){
-          reply = (inStock ? 'জি, মধু আছে। ' : 'দুঃখিত, এই মুহূর্তে মধু স্টকে নেই। ') + FACTS.honeyPrices;
-        } else if(/(দাম|কত|price)/.test(t)){
-          reply = product.name + ' — দাম ' + priceText(product) + '।';
-        } else {
-          reply = inStock
-            ? 'জি, আছে। ' + product.name + ', দাম ' + priceText(product) + '। স্ক্রিনে দেখিয়ে দিলাম।'
-            : 'দুঃখিত, ' + product.name + ' এই মুহূর্তে স্টকে নেই।';
-        }
-        if(found.matches.length > 1 && !isHoney){
-          reply += ' আরও ' + bnNum(found.matches.length - 1) + 'টি মিলে যাওয়া পণ্য আছে, নিচে দেখুন।';
-        }
-      } else if(isHoney){
-        reply = 'জি, মধু আছে। ' + FACTS.honeyPrices;
-      } else if(/(সালাম|হ্যালো|hello|hi|আসসালামু)/.test(t)){
-        reply = 'ওয়ালাইকুম আসসালাম! খান গ্লোবাল শপে স্বাগতম। কী লাগবে বলুন — যেমন, মধু আছে নাকি?';
-      } else if(found.wanted.length){
-        reply = 'দুঃখিত, ' + found.wanted[0] + ' এই মুহূর্তে আমাদের দোকানে নেই। আমাদের কাছে সুন্দরবনের খাঁটি মধু আছে। ' + FACTS.honeyPrices;
+    /* ছাড় / ফ্রি ডেলিভারি */
+    if(/(ছাড়|অফার|ডিসকাউন্ট|ফ্রি ডেলিভারি|ফ্রি শিপিং|কুপন)/.test(t)){
+      return finish(FACTS.discount);
+    }
+    /* জেলা ধরে COD / ডেলিভারি */
+    if(district && /(ক্যাশ|ডেলিভারি|পেমেন্ট|অগ্রিম|চার্জ|কত|দিন|সময়|পৌঁছা|আসবে)/.test(t)){
+      var isCod = COD_DISTRICTS.indexOf(district) !== -1;
+      if(district === 'ঢাকা'){
+        return finish('ঢাকার ভিতরে ডেলিভারি চার্জ ৬০ টাকা, ৪৮ ঘণ্টায় পৌঁছায়। ক্যাশ অন ডেলিভারি আছে — পণ্য হাতে পেয়ে টাকা দেবেন।');
+      }
+      return finish(district + ' জেলায় ডেলিভারি চার্জ ১৩০ টাকা, পৌঁছাতে ৩ থেকে ৭ দিন লাগে। ' +
+        (isCod ? 'সেখানে ক্যাশ অন ডেলিভারি আছে — পণ্য হাতে পেয়ে টাকা দেবেন।'
+               : 'সেখানে ক্যাশ অন ডেলিভারি নেই, বিকাশ বা নগদে অগ্রিম পেমেন্ট করতে হবে, তাতে ডেলিভারি চার্জে ৩০ টাকা ছাড় পাবেন।'));
+    }
+    /* পেমেন্ট / COD / বিকাশ / নগদ / অগ্রিম */
+    if(/(ক্যাশ|পেমেন্ট|বিকাশ|নগদ|অগ্রিম|টাকা দেব|টাকা দিব|পরিশোধ|কার্ড)/.test(t)){
+      return finish(FACTS.payment);
+    }
+    /* ডেলিভারি চার্জ / সময় */
+    if(/(ডেলিভারি|পৌঁছা|কুরিয়ার|চার্জ|কত দিন|কবে পাব|কবে আসবে)/.test(t)){
+      return finish(FACTS.delivery + ' ' + FACTS.discount);
+    }
+    /* খাঁটি / ভেজাল / উৎস */
+    if(/(খাঁটি|ভেজাল|আসল|নকল|চিনি মেশা|কোথা থেকে|উৎস|সুন্দরবন)/.test(t)){
+      return finish(FACTS.purity, true);
+    }
+    /* সংরক্ষণ: ফ্রিজ / জমে যাওয়া / চামচ */
+    if(/(ফ্রিজ|জমে|সংরক্ষণ|রাখব|রাখতে|চামচ|নষ্ট হয়ে)/.test(t)){
+      return finish(FACTS.storage);
+    }
+    /* খাওয়া / ব্যবহার / উপকার / বাচ্চা / ডায়াবেটিস */
+    if(/(খাব|খেতে|খাওয়া|খেলে|কখন খা|কীভাবে খা|ব্যবহার|উপকার|বাচ্চা|শিশু|ডায়াবেটিস|সর্দি|কাশি|চায়ে|দুধে)/.test(t)){
+      return finish(FACTS.usage);
+    }
+    /* কোন সাইজ নেব */
+    if(/(কোন সাইজ|কত গ্রাম নেব|কতটুকু নেব|পরিবার|প্রথমবার|সাজেস্ট|পরামর্শ|কোনটা নেব|কোনটা ভালো)/.test(t)){
+      return finish(FACTS.sizeAdvice, true);
+    }
+    /* নির্দিষ্ট সাইজের দাম / মোট হিসাব */
+    var sizeMatch = t.match(/(২৫০|250|৫০০|500|১\s*কেজি|1\s*kg|এক কেজি|আধা কেজি)/);
+    if(isHoney && sizeMatch && /(দাম|কত|টাকা|নেব|নিতে|চাই)/.test(t)){
+      var qtyM = t.match(/([০-৯0-9]+)\s*(টা|টি|পিস)/);
+      var qty = qtyM ? parseInt(qtyM[1].replace(/[০-৯]/g,function(d){return '০১২৩৪৫৬৭৮৯'.indexOf(d);}),10) : 1;
+      var unit = /২৫০|250/.test(sizeMatch[1]) ? {label:'২৫০ গ্রাম', price:450}
+        : /৫০০|500|আধা/.test(sizeMatch[1]) ? {label:'৫০০ গ্রাম', price:800}
+        : {label:'১ কেজি', price:1500};
+      var total = unit.price * qty;
+      reply = unit.label + ' মধুর দাম ' + bnNum(unit.price) + ' টাকা।';
+      if(qty > 1) reply += ' ' + bnNum(qty) + 'টা নিলে মোট ' + bnNum(total) + ' টাকা, ডেলিভারি চার্জ আলাদা।';
+      if(total >= 2000) reply += ' ২,০০০ টাকার বেশি হওয়ায় ডেলিভারি ফ্রি!';
+      return finish(reply, true);
+    }
+    /* দাম */
+    if(/(দাম|কত টাকা|মূল্য|রেট)/.test(t)){
+      if(isHoney || !findProducts(q).wanted.length){
+        return finish(FACTS.honeyPrices + ' অর্ডার করতে চাইলে বলুন, ধাপে ধাপে বলে দিচ্ছি।', true);
+      }
+    }
+    /* পণ্য আছে কিনা / স্টক */
+    var found = findProducts(q);
+    if(found.matches.length){
+      product = found.matches[0];
+      var inStock = (product.stock || 0) > 0;
+      if(isHoney){
+        reply = (inStock ? 'জি, মধু আছে। ' : 'দুঃখিত, এই মুহূর্তে মধু স্টকে নেই। ') + FACTS.honeyPrices;
       } else {
-        reply = 'দুঃখিত, ঠিক বুঝতে পারলাম না। পণ্যের নাম ধরে বলুন — যেমন, “মধু আছে নাকি?” বা “ডেলিভারি চার্জ কত?”';
+        reply = inStock
+          ? 'জি, আছে। ' + product.name + ', দাম ' + priceText(product) + '। স্ক্রিনে দেখিয়ে দিলাম।'
+          : 'দুঃখিত, ' + product.name + ' এই মুহূর্তে স্টকে নেই।';
       }
       if(found.matches.length > 1 && !isHoney){
-        found.matches.slice(0, 3).forEach(showProductCard);
-        product = null; /* একাধিক হলে কার্ড থেকেই বেছে নেবেন */
+        reply += ' আরও ' + bnNum(found.matches.length - 1) + 'টি মিলে যাওয়া পণ্য আছে, নিচে দেখুন।';
+        addMsg('অ্যাসিস্ট্যান্ট', reply);
+        found.matches.slice(0,3).forEach(showProductCard);
+        setStatus('উত্তর দিচ্ছি...');
+        speak(reply, function(){ if(sessionOn) listen(); else setStatus('আবার কথা বলতে মাইক বাটনে চাপ দিন।'); });
+        return;
       }
+      return finish(reply, !!product);
     }
-
-    addMsg('অ্যাসিস্ট্যান্ট', reply);
-    if(product){
-      showProductCard(product);
-      if(typeof openProduct === 'function'){
-        setTimeout(function(){ try{ openProduct(product.id); }catch(e){} }, 350);
-      }
+    if(isHoney){
+      return finish('জি, মধু আছে। ' + FACTS.honeyPrices, true);
     }
-    setStatus('উত্তর দিচ্ছি...');
-    speak(reply, function(){
-      if(sessionOn) listen();
-      else setStatus('আবার কথা বলতে মাইক বাটনে চাপ দিন।');
-    });
+    if(found.wanted.length){
+      return finish('দুঃখিত, ' + found.wanted[0] + ' এই মুহূর্তে আমাদের দোকানে নেই। আমাদের কাছে সুন্দরবনের খাঁটি মধু আছে। ' + FACTS.honeyPrices, true);
+    }
+    /* বুঝতে না পারলে */
+    return finish('দুঃখিত, ঠিক বুঝতে পারলাম না। আপনি জিজ্ঞেস করতে পারেন — মধুর দাম, ডেলিভারি চার্জ, ক্যাশ অন ডেলিভারি, অর্ডার কীভাবে করব, বা মধু খাঁটি কিনা। সরাসরি কথা বলতে WhatsApp ০১৪০০-৭৭৮৪৮২ নম্বরে মেসেজ করুন।');
   }
 
   /* ---------- শোনা (Speech Recognition) ---------- */
