@@ -3992,5 +3992,406 @@ if(typeof module !== 'undefined') module.exports = FZ;
 })();
 
 </script>
+<!-- =====================================================================
+     🎙️ ভয়েস শপ অ্যাসিস্ট্যান্ট (Voice Shop Assistant)
+     দোকানে গিয়ে "মামা, মধু আছে নাকি?" বলার মতো অভিজ্ঞতা:
+     কাস্টমার মাইক বাটনে চাপ দিয়ে বাংলায় বলবেন, অ্যাসিস্ট্যান্ট
+     মুখে উত্তর দেবে এবং পণ্যটি স্ক্রিনে বের করে দেখাবে।
+     - Web Speech API (bn-BD) — কোনো API key / backend লাগে না
+     - এক সেশন সর্বোচ্চ ৯০ সেকেন্ড, তারপর নিজে থেকে বন্ধ
+     - ভয়েস না চললে (যেমন Firefox) লিখে প্রশ্ন করার সুযোগও আছে
+     ===================================================================== -->
+<style id="vaStyle">
+  #vaFab{position:fixed; left:14px; bottom:98px; z-index:56; width:56px; height:56px; border-radius:50%;
+    border:none; cursor:pointer; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+    background:linear-gradient(145deg,#0F6E5D,#0A4E42);
+    box-shadow:0 12px 26px -8px rgba(5,30,24,.55),0 0 0 3px rgba(255,255,255,.9),0 0 0 4px rgba(232,163,61,.65);
+    transition:transform .25s cubic-bezier(.3,1.6,.5,1);}
+  #vaFab:active{transform:scale(.9);}
+  #vaFab .va-fab-label{font-size:9px; font-weight:800; line-height:1;}
+  #vaFab.va-live{background:linear-gradient(145deg,#C1440E,#8f3007);}
+  #vaFab.va-live::before{content:''; position:absolute; inset:-6px; border-radius:50%;
+    border:2px solid rgba(193,68,14,.65); animation:vaPulse 1.2s ease-out infinite; pointer-events:none;}
+  @keyframes vaPulse{0%{transform:scale(.92); opacity:.9}100%{transform:scale(1.25); opacity:0}}
+  #vaPanel{position:fixed; left:12px; right:12px; bottom:166px; z-index:57; max-width:430px; margin:0 auto;
+    background:#fff; border-radius:20px; box-shadow:0 24px 60px -12px rgba(5,30,24,.5);
+    border:1px solid var(--line,#E7E2D6); overflow:hidden; display:none; font-family:'Hind Siliguri',sans-serif;}
+  #vaPanel.va-open{display:block;}
+  .va-head{background:linear-gradient(135deg,#0A4E42,#0F6E5D); color:#fff; padding:12px 16px;
+    display:flex; align-items:center; gap:10px;}
+  .va-head .va-title{font-weight:800; font-size:15px; flex:1;}
+  .va-head .va-timer{font-size:12px; font-weight:700; background:rgba(255,255,255,.18);
+    padding:2px 10px; border-radius:999px; display:none;}
+  .va-head button{background:rgba(255,255,255,.18); border:none; color:#fff; width:30px; height:30px;
+    border-radius:50%; font-size:14px; cursor:pointer; flex-shrink:0;}
+  .va-body{padding:14px 16px; max-height:46vh; overflow-y:auto;}
+  .va-status{font-size:13px; font-weight:700; color:var(--primary,#0F6E5D); margin-bottom:8px; min-height:20px;}
+  .va-status.va-listening{color:#C1440E;}
+  .va-msg{font-size:14px; line-height:1.55; margin-bottom:8px;}
+  .va-msg .va-who{font-weight:800; font-size:11px; text-transform:uppercase; letter-spacing:.4px; display:block;}
+  .va-msg.va-user .va-who{color:#8a6d1f;}
+  .va-msg.va-bot .va-who{color:var(--primary,#0F6E5D);}
+  .va-card{display:flex; gap:12px; align-items:center; background:var(--bg,#FBF9F4);
+    border:1px solid var(--line,#E7E2D6); border-radius:14px; padding:10px; margin:10px 0;}
+  .va-card img{width:64px; height:64px; object-fit:cover; border-radius:10px; flex-shrink:0;}
+  .va-card .va-emoji{width:64px; height:64px; border-radius:10px; background:var(--accent-tint,#FCEED8);
+    display:flex; align-items:center; justify-content:center; font-size:30px; flex-shrink:0;}
+  .va-card .va-pname{font-weight:800; font-size:14px; line-height:1.35;}
+  .va-card .va-pprice{color:var(--primary,#0F6E5D); font-weight:800; font-size:14px;}
+  .va-card button{margin-top:6px; background:var(--primary,#0F6E5D); color:#fff; border:none;
+    padding:7px 14px; border-radius:999px; font-weight:700; font-size:12.5px; cursor:pointer; font-family:inherit;}
+  .va-chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;}
+  .va-chips button{background:var(--primary-tint,#E4F1EC); color:var(--primary-dark,#0A4E42); border:none;
+    padding:6px 12px; border-radius:999px; font-size:12.5px; font-weight:700; cursor:pointer; font-family:inherit;}
+  .va-foot{display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--line,#E7E2D6);}
+  .va-foot input{flex:1; border:1px solid var(--line,#E7E2D6); border-radius:999px; padding:9px 14px;
+    font-family:inherit; font-size:14px; outline:none; min-width:0;}
+  .va-foot button{background:var(--accent,#E8A33D); border:none; color:#1C2321; font-weight:800;
+    padding:9px 16px; border-radius:999px; cursor:pointer; font-family:inherit; flex-shrink:0;}
+  @media (min-width:1024px){ #vaFab{left:28px; bottom:28px;} #vaPanel{left:28px; right:auto; bottom:96px; width:400px; margin:0;} }
+  @media (prefers-reduced-motion:reduce){ #vaFab.va-live::before{animation:none!important} }
+</style>
+
+<button id="vaFab" type="button" aria-label="ভয়েসে কথা বলুন" title="ভয়েসে কথা বলুন — যেমন: মামা, মধু আছে নাকি?">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+  <span class="va-fab-label">কথা বলুন</span>
+</button>
+
+<div id="vaPanel" role="dialog" aria-label="ভয়েস শপ অ্যাসিস্ট্যান্ট">
+  <div class="va-head">
+    <span style="font-size:20px;">🎙️</span>
+    <span class="va-title">খান গ্লোবাল শপ — ভয়েস অ্যাসিস্ট্যান্ট</span>
+    <span class="va-timer" id="vaTimer">৯০</span>
+    <button type="button" id="vaClose" aria-label="বন্ধ করুন">✕</button>
+  </div>
+  <div class="va-body" id="vaBody">
+    <div class="va-status" id="vaStatus">মাইক বাটনে চাপ দিয়ে বাংলায় বলুন — যেমন “মামা, মধু আছে নাকি?”</div>
+    <div id="vaLog"></div>
+    <div class="va-chips" id="vaChips">
+      <button type="button" data-q="মধু আছে নাকি?">🍯 মধু আছে নাকি?</button>
+      <button type="button" data-q="মধুর দাম কত?">💰 মধুর দাম কত?</button>
+      <button type="button" data-q="ডেলিভারি চার্জ কত?">🚚 ডেলিভারি চার্জ?</button>
+      <button type="button" data-q="ক্যাশ অন ডেলিভারি আছে?">💵 ক্যাশ অন ডেলিভারি?</button>
+      <button type="button" data-q="অর্ডার করব কীভাবে?">🛒 অর্ডার করব কীভাবে?</button>
+    </div>
+  </div>
+  <form class="va-foot" id="vaForm">
+    <input id="vaInput" type="text" placeholder="অথবা এখানে লিখে জিজ্ঞেস করুন..." autocomplete="off">
+    <button type="submit">পাঠান</button>
+  </form>
+</div>
+
+<script id="vaJs">
+(function(){
+  'use strict';
+
+  /* ---------- নিশ্চিত তথ্য (মালিকের দেওয়া) ---------- */
+  var FACTS = {
+    honeyPrices: 'সুন্দরবনের খাঁটি মধু ২৫০ গ্রাম ৪৫০ টাকা, ৫০০ গ্রাম ৮০০ টাকা, আর ১ কেজি ১,৫০০ টাকা।',
+    delivery: 'ঢাকার ভিতরে ডেলিভারি চার্জ ৬০ টাকা, পৌঁছাতে ৪৮ ঘণ্টা লাগে। ঢাকার বাইরে ডেলিভারি চার্জ ১৩০ টাকা, পৌঁছাতে ৩ থেকে ৭ দিন লাগে।',
+    cod: 'ক্যাশ অন ডেলিভারি আছে ঢাকা, ফেনী, খুলনা আর সাতক্ষীরায়। অন্য জেলায় বিকাশ বা নগদে অগ্রিম পেমেন্ট করতে হবে, আর অগ্রিম পেমেন্টে ডেলিভারি চার্জে ৩০ টাকা ছাড় পাবেন।',
+    order: 'অর্ডার করতে পণ্যটি বেছে কার্টে যোগ করুন, তারপর চেকআউটে আপনার নাম, মোবাইল নম্বর আর ঠিকানা দিয়ে অর্ডার নিশ্চিত করুন।'
+  };
+  var SESSION_SECONDS = 90; /* একবারে সর্বোচ্চ দেড় মিনিট কথা */
+
+  var fab = document.getElementById('vaFab');
+  var panel = document.getElementById('vaPanel');
+  var statusEl = document.getElementById('vaStatus');
+  var logEl = document.getElementById('vaLog');
+  var timerEl = document.getElementById('vaTimer');
+  var bodyEl = document.getElementById('vaBody');
+
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  var rec = null, sessionOn = false, speaking = false, listening = false, speakSeq = 0;
+  var secondsLeft = SESSION_SECONDS, tickTimer = null, noSpeechCount = 0;
+
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function bnNum(n){ return String(n).replace(/[0-9]/g, function(d){ return '০১২৩৪৫৬৭৮৯'[d]; }); }
+  function setStatus(text, listeningNow){
+    statusEl.textContent = text;
+    statusEl.className = 'va-status' + (listeningNow ? ' va-listening' : '');
+  }
+  function addMsg(who, text){
+    var div = document.createElement('div');
+    div.className = 'va-msg ' + (who === 'আপনি' ? 'va-user' : 'va-bot');
+    div.innerHTML = '<span class="va-who">' + esc(who) + '</span>' + esc(text);
+    logEl.appendChild(div);
+    bodyEl.scrollTop = bodyEl.scrollHeight;
+    return div;
+  }
+
+  /* ---------- মুখে উত্তর (Text-to-Speech) ---------- */
+  function speak(text, done){
+    if(!('speechSynthesis' in window)){ if(done) done(); return; }
+    try{
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = 'bn-BD'; u.rate = 0.95;
+      var voices = window.speechSynthesis.getVoices() || [];
+      var bn = voices.filter(function(v){ return /^bn/i.test(v.lang || ''); })[0];
+      if(bn) u.voice = bn;
+      speaking = true;
+      var seq = ++speakSeq, finished = false;
+      var finish = function(){
+        if(finished || seq !== speakSeq) return;
+        finished = true; speaking = false; if(done) done();
+      };
+      u.onend = u.onerror = finish;
+      window.speechSynthesis.speak(u);
+      /* কিছু ব্রাউজারে onend আসে না — নিরাপত্তা টাইমার */
+      setTimeout(finish, Math.max(4000, text.length * 140));
+    }catch(e){ speaking = false; if(done) done(); }
+  }
+
+  /* ---------- পণ্য খোঁজা ---------- */
+  function activeProducts(){
+    try{ return (DB.products || []).filter(function(p){ return p.status === 'active'; }); }
+    catch(e){ return []; }
+  }
+  var SYNONYMS = [
+    ['মধু', ['মধু','honey','modhu','মধুর']],
+    ['চাল', ['চাল','চাউল','rice','chal']],
+    ['ডাল', ['ডাল','dal','lentil']],
+    ['তেল', ['তেল','oil','tel']],
+    ['ঘি', ['ঘি','ghee']],
+    ['খেজুর', ['খেজুর','dates','khejur']],
+    ['কালোজিরা', ['কালোজিরা','কালো জিরা','black cumin','kalojira']]
+  ];
+  function findProducts(q){
+    var text = ' ' + q.toLowerCase() + ' ';
+    var wanted = [];
+    SYNONYMS.forEach(function(pair){
+      if(pair[1].some(function(w){ return text.indexOf(w) !== -1; })) wanted.push(pair[0]);
+    });
+    var stop = ['আছে','নাকি','দাম','কত','কি','কী','মামা','ভাই','আপু','দেন','দিন','চাই','লাগবে','পাব','পাওয়া','যাবে','হবে','আর','এর','টা','টি','একটা','আমি','আমার','করব','কীভাবে','কিভাবে'];
+    var words = q.toLowerCase().split(/[\s,।?!]+/).filter(function(w){
+      return w.length >= 2 && stop.indexOf(w) === -1;
+    });
+    var scored = activeProducts().map(function(p){
+      var hay = ((p.name || '') + ' ' + (p.category || '') + ' ' + (p.desc || '')).toLowerCase();
+      var score = 0;
+      wanted.forEach(function(w){ if(hay.indexOf(w) !== -1) score += 5; });
+      words.forEach(function(w){ if(hay.indexOf(w) !== -1) score += 2; });
+      return { p: p, score: score };
+    }).filter(function(x){ return x.score > 0; })
+      .sort(function(a, b){ return b.score - a.score; });
+    return { matches: scored.map(function(x){ return x.p; }), wanted: wanted };
+  }
+  function priceText(p){
+    var vs = Array.isArray(p.variants) ? p.variants.filter(function(v){ return v && v.id; }) : [];
+    if(vs.length){
+      return vs.map(function(v){ return v.name + ' ' + bnNum(v.price) + ' টাকা'; }).join(', ');
+    }
+    return bnNum(p.price) + ' টাকা';
+  }
+  function showProductCard(p){
+    var div = document.createElement('div');
+    div.className = 'va-card';
+    var img = p.image
+      ? '<img src="' + esc(p.image) + '" alt="">'
+      : '<div class="va-emoji">' + esc(p.emoji || '🛍️') + '</div>';
+    div.innerHTML = img +
+      '<div><div class="va-pname">' + esc(p.name) + '</div>' +
+      '<div class="va-pprice">৳' + esc(priceText(p)) + '</div>' +
+      '<button type="button">পণ্যটি দেখুন</button></div>';
+    div.querySelector('button').addEventListener('click', function(){
+      if(typeof openProduct === 'function') openProduct(p.id);
+    });
+    logEl.appendChild(div);
+    bodyEl.scrollTop = bodyEl.scrollHeight;
+  }
+
+  /* ---------- প্রশ্ন বুঝে উত্তর ---------- */
+  function answer(rawQ){
+    var q = String(rawQ || '').trim();
+    if(!q) return;
+    addMsg('আপনি', q);
+    var t = q.toLowerCase();
+    var reply = '', product = null;
+
+    if(/(বিদায়|ধন্যবাদ|ঠিক আছে|আচ্ছা|বন্ধ কর|থামো|bye|thanks)/.test(t) && !/(দাম|আছে|ডেলিভারি)/.test(t)){
+      reply = 'ধন্যবাদ! আবার দরকার হলে মাইক বাটনে চাপ দিয়ে ডাকবেন। ভালো থাকবেন।';
+      addMsg('অ্যাসিস্ট্যান্ট', reply);
+      speak(reply, function(){ stopSession(false); });
+      return;
+    }
+    if(/(ক্যাশ|cod|পেমেন্ট|বিকাশ|নগদ|অগ্রিম|টাকা দেব|পরিশোধ)/.test(t)){
+      reply = FACTS.cod;
+    } else if(/(ডেলিভারি|delivery|পৌঁছা|কুরিয়ার|চার্জ)/.test(t)){
+      reply = FACTS.delivery;
+    } else if(/(অর্ডার|order|কিনব|কিনতে|কেনা)/.test(t) && !/(আছে|দাম)/.test(t)){
+      reply = FACTS.order;
+    } else {
+      var found = findProducts(q);
+      var isHoney = /(মধু|honey|modhu)/.test(t);
+      if(found.matches.length){
+        product = found.matches[0];
+        var inStock = (product.stock || 0) > 0;
+        if(isHoney){
+          reply = (inStock ? 'জি, মধু আছে। ' : 'দুঃখিত, এই মুহূর্তে মধু স্টকে নেই। ') + FACTS.honeyPrices;
+        } else if(/(দাম|কত|price)/.test(t)){
+          reply = product.name + ' — দাম ' + priceText(product) + '।';
+        } else {
+          reply = inStock
+            ? 'জি, আছে। ' + product.name + ', দাম ' + priceText(product) + '। স্ক্রিনে দেখিয়ে দিলাম।'
+            : 'দুঃখিত, ' + product.name + ' এই মুহূর্তে স্টকে নেই।';
+        }
+        if(found.matches.length > 1 && !isHoney){
+          reply += ' আরও ' + bnNum(found.matches.length - 1) + 'টি মিলে যাওয়া পণ্য আছে, নিচে দেখুন।';
+        }
+      } else if(isHoney){
+        reply = 'জি, মধু আছে। ' + FACTS.honeyPrices;
+      } else if(/(সালাম|হ্যালো|hello|hi|আসসালামু)/.test(t)){
+        reply = 'ওয়ালাইকুম আসসালাম! খান গ্লোবাল শপে স্বাগতম। কী লাগবে বলুন — যেমন, মধু আছে নাকি?';
+      } else if(found.wanted.length){
+        reply = 'দুঃখিত, ' + found.wanted[0] + ' এই মুহূর্তে আমাদের দোকানে নেই। আমাদের কাছে সুন্দরবনের খাঁটি মধু আছে। ' + FACTS.honeyPrices;
+      } else {
+        reply = 'দুঃখিত, ঠিক বুঝতে পারলাম না। পণ্যের নাম ধরে বলুন — যেমন, “মধু আছে নাকি?” বা “ডেলিভারি চার্জ কত?”';
+      }
+      if(found.matches.length > 1 && !isHoney){
+        found.matches.slice(0, 3).forEach(showProductCard);
+        product = null; /* একাধিক হলে কার্ড থেকেই বেছে নেবেন */
+      }
+    }
+
+    addMsg('অ্যাসিস্ট্যান্ট', reply);
+    if(product){
+      showProductCard(product);
+      if(typeof openProduct === 'function'){
+        setTimeout(function(){ try{ openProduct(product.id); }catch(e){} }, 350);
+      }
+    }
+    setStatus('উত্তর দিচ্ছি...');
+    speak(reply, function(){
+      if(sessionOn) listen();
+      else setStatus('আবার কথা বলতে মাইক বাটনে চাপ দিন।');
+    });
+  }
+
+  /* ---------- শোনা (Speech Recognition) ---------- */
+  function listen(){
+    if(!sessionOn || speaking || listening) return;
+    if(!SR){
+      setStatus('এই ব্রাউজারে ভয়েস শোনা যায় না — নিচে লিখে জিজ্ঞেস করুন, উত্তর মুখে শোনাব।');
+      return;
+    }
+    rec = new SR();
+    rec.lang = 'bn-BD';
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    var finalText = '';
+    rec.onstart = function(){
+      listening = true;
+      setStatus('🎧 শুনছি... বলুন', true);
+    };
+    rec.onresult = function(ev){
+      var interim = '';
+      for(var i = ev.resultIndex; i < ev.results.length; i++){
+        if(ev.results[i].isFinal) finalText += ev.results[i][0].transcript;
+        else interim += ev.results[i][0].transcript;
+      }
+      setStatus('🎧 ' + (finalText || interim || 'শুনছি...'), true);
+    };
+    rec.onerror = function(ev){
+      listening = false;
+      if(!sessionOn) return;
+      if(ev.error === 'not-allowed' || ev.error === 'service-not-allowed'){
+        setStatus('মাইকের অনুমতি পাওয়া যায়নি। ব্রাউজারে মাইক Allow করুন, অথবা নিচে লিখে জিজ্ঞেস করুন।');
+        stopSession(false);
+      } else if(ev.error === 'no-speech'){
+        noSpeechCount++;
+        if(noSpeechCount >= 3){
+          setStatus('কিছু শোনা যাচ্ছে না, তাই বন্ধ করলাম। আবার মাইক বাটনে চাপ দিন।');
+          stopSession(false);
+        }
+      }
+    };
+    rec.onend = function(){
+      listening = false;
+      if(!sessionOn) return;
+      var q = finalText.trim();
+      if(q){ noSpeechCount = 0; answer(q); }
+      else if(!speaking){ setTimeout(listen, 250); }
+    };
+    try{ rec.start(); }catch(e){ listening = false; }
+  }
+
+  /* ---------- সেশন (সর্বোচ্চ ৯০ সেকেন্ড) ---------- */
+  function startSession(){
+    panel.classList.add('va-open');
+    if(sessionOn){ stopSession(true); return; }
+    sessionOn = true; noSpeechCount = 0;
+    secondsLeft = SESSION_SECONDS;
+    fab.classList.add('va-live');
+    timerEl.style.display = 'inline-block';
+    timerEl.textContent = bnNum(secondsLeft);
+    clearInterval(tickTimer);
+    tickTimer = setInterval(function(){
+      secondsLeft--;
+      timerEl.textContent = bnNum(Math.max(0, secondsLeft));
+      if(secondsLeft <= 0){
+        var bye = 'সময় শেষ, আজ এখানেই রাখি। আবার দরকার হলে মাইক বাটনে চাপ দেবেন। ধন্যবাদ!';
+        addMsg('অ্যাসিস্ট্যান্ট', bye);
+        stopSession(false);
+        speak(bye);
+      }
+    }, 1000);
+    var hello = 'আসসালামু আলাইকুম! খান গ্লোবাল শপে স্বাগতম। কী লাগবে বলুন।';
+    addMsg('অ্যাসিস্ট্যান্ট', hello);
+    setStatus('উত্তর দিচ্ছি...');
+    speak(hello, function(){ if(sessionOn) listen(); });
+    if(!SR) setStatus('এই ব্রাউজারে ভয়েস শোনা যায় না — নিচে লিখে জিজ্ঞেস করুন, উত্তর মুখে শোনাব।');
+  }
+  function stopSession(sayBye){
+    sessionOn = false;
+    clearInterval(tickTimer);
+    timerEl.style.display = 'none';
+    fab.classList.remove('va-live');
+    if(rec){ try{ rec.abort(); }catch(e){} rec = null; }
+    listening = false;
+    if(sayBye){
+      var bye = 'ঠিক আছে, বন্ধ করলাম। ধন্যবাদ!';
+      addMsg('অ্যাসিস্ট্যান্ট', bye);
+      speak(bye);
+    }
+    setStatus('আবার কথা বলতে মাইক বাটনে চাপ দিন।');
+  }
+
+  fab.addEventListener('click', startSession);
+  document.getElementById('vaClose').addEventListener('click', function(){
+    stopSession(false);
+    if('speechSynthesis' in window) window.speechSynthesis.cancel();
+    panel.classList.remove('va-open');
+  });
+  document.getElementById('vaForm').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var input = document.getElementById('vaInput');
+    var q = input.value.trim();
+    if(!q) return;
+    input.value = '';
+    panel.classList.add('va-open');
+    if(rec && listening){ try{ rec.abort(); }catch(e){} listening = false; }
+    answer(q);
+  });
+  document.getElementById('vaChips').addEventListener('click', function(ev){
+    var btn = ev.target.closest ? ev.target.closest('button[data-q]') : null;
+    if(!btn) return;
+    if(rec && listening){ try{ rec.abort(); }catch(e){} listening = false; }
+    answer(btn.getAttribute('data-q'));
+  });
+  if('speechSynthesis' in window){
+    window.speechSynthesis.getVoices(); /* বাংলা ভয়েস আগেই লোড করে রাখা */
+    if(typeof window.speechSynthesis.onvoiceschanged !== 'undefined'){
+      window.speechSynthesis.onvoiceschanged = function(){ window.speechSynthesis.getVoices(); };
+    }
+  }
+})();
+</script>
+
 </body>
 </html>
