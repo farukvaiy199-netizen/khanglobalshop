@@ -4002,54 +4002,105 @@ if(typeof module !== 'undefined') module.exports = FZ;
      - ভয়েস না চললে (যেমন Firefox) লিখে প্রশ্ন করার সুযোগও আছে
      ===================================================================== -->
 <style id="vaStyle">
-  #vaFab{position:fixed; left:14px; bottom:98px; z-index:56; width:56px; height:56px; border-radius:50%;
+  /* ---- প্রিমিয়াম ভয়েস অ্যাসিস্ট্যান্ট ডিজাইন ---- */
+  #vaFab{position:fixed; left:14px; bottom:98px; z-index:56; width:62px; height:62px; border-radius:50%;
     border:none; cursor:pointer; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
-    background:linear-gradient(145deg,#0F6E5D,#0A4E42);
-    box-shadow:0 12px 26px -8px rgba(5,30,24,.55),0 0 0 3px rgba(255,255,255,.9),0 0 0 4px rgba(232,163,61,.65);
-    transition:transform .25s cubic-bezier(.3,1.6,.5,1);}
+    background:linear-gradient(145deg,#12876F 0%,#0F6E5D 45%,#083F35 100%);
+    box-shadow:0 16px 34px -8px rgba(5,40,32,.65),0 4px 10px rgba(5,40,32,.35),
+      inset 0 1px 0 rgba(255,255,255,.45),inset 0 -3px 8px rgba(0,0,0,.25),
+      0 0 0 3px rgba(255,255,255,.95),0 0 0 5px rgba(232,163,61,.85);
+    transition:transform .25s cubic-bezier(.3,1.6,.5,1),box-shadow .25s ease;
+    animation:vaFloat 3.2s ease-in-out infinite; overflow:hidden;}
+  #vaFab::after{content:''; position:absolute; top:-40%; left:-70%; width:55%; height:180%;
+    background:linear-gradient(105deg,transparent,rgba(255,255,255,.45),transparent);
+    transform:rotate(20deg); animation:vaShine 3.8s ease-in-out infinite; pointer-events:none;}
+  #vaFab:hover{transform:translateY(-3px) scale(1.05);}
   #vaFab:active{transform:scale(.9);}
-  #vaFab .va-fab-label{font-size:9px; font-weight:800; line-height:1;}
-  #vaFab.va-live{background:linear-gradient(145deg,#C1440E,#8f3007);}
+  #vaFab svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));}
+  #vaFab .va-fab-label{font-size:9.5px; font-weight:800; line-height:1; letter-spacing:.2px; text-shadow:0 1px 2px rgba(0,0,0,.4);}
+  #vaFab.va-live{background:linear-gradient(145deg,#E4572E,#C1440E 55%,#7E2A05); animation:none;}
   #vaFab.va-live::before{content:''; position:absolute; inset:-6px; border-radius:50%;
-    border:2px solid rgba(193,68,14,.65); animation:vaPulse 1.2s ease-out infinite; pointer-events:none;}
-  @keyframes vaPulse{0%{transform:scale(.92); opacity:.9}100%{transform:scale(1.25); opacity:0}}
-  #vaPanel{position:fixed; left:12px; right:12px; bottom:166px; z-index:57; max-width:430px; margin:0 auto;
-    background:#fff; border-radius:20px; box-shadow:0 24px 60px -12px rgba(5,30,24,.5);
-    border:1px solid var(--line,#E7E2D6); overflow:hidden; display:none; font-family:'Hind Siliguri',sans-serif;}
-  #vaPanel.va-open{display:block;}
-  .va-head{background:linear-gradient(135deg,#0A4E42,#0F6E5D); color:#fff; padding:12px 16px;
-    display:flex; align-items:center; gap:10px;}
-  .va-head .va-title{font-weight:800; font-size:15px; flex:1;}
-  .va-head .va-timer{font-size:12px; font-weight:700; background:rgba(255,255,255,.18);
-    padding:2px 10px; border-radius:999px; display:none;}
-  .va-head button{background:rgba(255,255,255,.18); border:none; color:#fff; width:30px; height:30px;
-    border-radius:50%; font-size:14px; cursor:pointer; flex-shrink:0;}
-  .va-body{padding:14px 16px; max-height:46vh; overflow-y:auto;}
-  .va-status{font-size:13px; font-weight:700; color:var(--primary,#0F6E5D); margin-bottom:8px; min-height:20px;}
-  .va-status.va-listening{color:#C1440E;}
-  .va-msg{font-size:14px; line-height:1.55; margin-bottom:8px;}
-  .va-msg .va-who{font-weight:800; font-size:11px; text-transform:uppercase; letter-spacing:.4px; display:block;}
+    border:2px solid rgba(228,87,46,.7); animation:vaPulse 1.2s ease-out infinite; pointer-events:none;}
+  @keyframes vaPulse{0%{transform:scale(.92); opacity:.9}100%{transform:scale(1.28); opacity:0}}
+  @keyframes vaFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+  @keyframes vaShine{0%,55%{left:-70%}85%,100%{left:130%}}
+  #vaPanel{position:fixed; left:12px; right:12px; bottom:172px; z-index:57; max-width:440px; margin:0 auto;
+    background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(251,247,238,.98));
+    border-radius:26px; overflow:hidden; display:none; font-family:'Hind Siliguri',sans-serif;
+    border:1px solid rgba(232,163,61,.55);
+    box-shadow:0 32px 70px -14px rgba(5,40,32,.55),0 8px 24px rgba(5,40,32,.22),inset 0 1px 0 #fff;}
+  #vaPanel.va-open{display:block; animation:vaSlideUp .38s cubic-bezier(.2,1.2,.3,1);}
+  @keyframes vaSlideUp{from{opacity:0; transform:translateY(26px) scale(.97)}to{opacity:1; transform:none}}
+  .va-head{position:relative; color:#fff; padding:14px 16px; display:flex; align-items:center; gap:10px;
+    background:linear-gradient(120deg,#083F35 0%,#0F6E5D 55%,#12876F 100%);}
+  .va-head::after{content:''; position:absolute; left:0; right:0; bottom:0; height:3px;
+    background:linear-gradient(90deg,#E8A33D,#F6C667,#E8A33D);}
+  .va-head .va-title{font-weight:800; font-size:15px; flex:1; text-shadow:0 1px 3px rgba(0,0,0,.35);}
+  .va-head .va-timer{font-size:12px; font-weight:800; background:rgba(255,255,255,.2);
+    border:1px solid rgba(255,255,255,.35); padding:2px 10px; border-radius:999px; display:none;}
+  .va-head button{background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.3); color:#fff;
+    width:30px; height:30px; border-radius:50%; font-size:14px; cursor:pointer; flex-shrink:0; transition:.2s;}
+  .va-head button:hover{background:rgba(255,255,255,.35); transform:rotate(90deg);}
+  .va-body{padding:14px 16px; max-height:52vh; overflow-y:auto; scrollbar-width:thin;}
+  .va-status{font-size:13px; font-weight:700; color:var(--primary,#0F6E5D); margin-bottom:10px; min-height:20px;}
+  .va-status.va-listening{color:#C1440E; animation:vaBlink 1.1s ease-in-out infinite;}
+  @keyframes vaBlink{0%,100%{opacity:1}50%{opacity:.55}}
+  .va-msg{font-size:14px; line-height:1.6; margin-bottom:10px; padding:9px 13px; border-radius:16px;
+    animation:vaFadeIn .3s ease both; max-width:92%;}
+  @keyframes vaFadeIn{from{opacity:0; transform:translateY(6px)}to{opacity:1; transform:none}}
+  .va-msg.va-user{margin-left:auto; border-bottom-right-radius:5px; color:#4a3503;
+    background:linear-gradient(135deg,#FCEED8,#F9DFB4); box-shadow:0 3px 10px rgba(180,120,20,.18);}
+  .va-msg.va-bot{margin-right:auto; border-bottom-left-radius:5px; color:#14332B;
+    background:linear-gradient(135deg,#EAF4F0,#DCEEE6); box-shadow:0 3px 10px rgba(15,110,93,.14);}
+  .va-msg .va-who{font-weight:800; font-size:11px; letter-spacing:.4px; display:block; margin-bottom:2px;}
   .va-msg.va-user .va-who{color:#8a6d1f;}
   .va-msg.va-bot .va-who{color:var(--primary,#0F6E5D);}
-  .va-card{display:flex; gap:12px; align-items:center; background:var(--bg,#FBF9F4);
-    border:1px solid var(--line,#E7E2D6); border-radius:14px; padding:10px; margin:10px 0;}
-  .va-card img{width:64px; height:64px; object-fit:cover; border-radius:10px; flex-shrink:0;}
-  .va-card .va-emoji{width:64px; height:64px; border-radius:10px; background:var(--accent-tint,#FCEED8);
-    display:flex; align-items:center; justify-content:center; font-size:30px; flex-shrink:0;}
+  /* অর্ডারের ধাপে-ধাপে গাইড */
+  .va-steps{list-style:none; margin:4px 0 12px; padding:12px 14px; border-radius:18px;
+    background:linear-gradient(160deg,#FFFDF7,#FBF3DF); border:1px solid rgba(232,163,61,.6);
+    box-shadow:0 10px 26px -12px rgba(150,100,10,.45); animation:vaFadeIn .35s ease both;}
+  .va-steps li{position:relative; padding:0 0 12px 40px; font-size:13.5px; line-height:1.55; color:#2A332F;}
+  .va-steps li:last-child{padding-bottom:2px;}
+  .va-steps li::before{content:attr(data-n); position:absolute; left:0; top:0; width:27px; height:27px;
+    border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-weight:800; font-size:13px; color:#fff;
+    background:linear-gradient(145deg,#12876F,#0A4E42);
+    box-shadow:0 4px 10px rgba(15,110,93,.45),inset 0 1px 0 rgba(255,255,255,.5),0 0 0 2px rgba(232,163,61,.7);}
+  .va-steps li::after{content:''; position:absolute; left:13px; top:31px; bottom:2px; width:2px;
+    background:linear-gradient(180deg,rgba(232,163,61,.75),rgba(232,163,61,.15));}
+  .va-steps li:last-child::after{display:none;}
+  .va-steps b{color:#0A4E42;}
+  .va-card{display:flex; gap:12px; align-items:center; border-radius:18px; padding:11px; margin:10px 0;
+    background:linear-gradient(150deg,#fff,#FBF6EA); border:1px solid rgba(232,163,61,.55);
+    box-shadow:0 12px 28px -14px rgba(120,85,10,.5); animation:vaFadeIn .3s ease both;}
+  .va-card img{width:66px; height:66px; object-fit:cover; border-radius:13px; flex-shrink:0;
+    box-shadow:0 5px 14px rgba(0,0,0,.22);}
+  .va-card .va-emoji{width:66px; height:66px; border-radius:13px; flex-shrink:0; font-size:31px;
+    background:linear-gradient(145deg,#FCEED8,#F6D9A8); display:flex; align-items:center; justify-content:center;}
   .va-card .va-pname{font-weight:800; font-size:14px; line-height:1.35;}
   .va-card .va-pprice{color:var(--primary,#0F6E5D); font-weight:800; font-size:14px;}
-  .va-card button{margin-top:6px; background:var(--primary,#0F6E5D); color:#fff; border:none;
-    padding:7px 14px; border-radius:999px; font-weight:700; font-size:12.5px; cursor:pointer; font-family:inherit;}
-  .va-chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;}
-  .va-chips button{background:var(--primary-tint,#E4F1EC); color:var(--primary-dark,#0A4E42); border:none;
-    padding:6px 12px; border-radius:999px; font-size:12.5px; font-weight:700; cursor:pointer; font-family:inherit;}
-  .va-foot{display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--line,#E7E2D6);}
-  .va-foot input{flex:1; border:1px solid var(--line,#E7E2D6); border-radius:999px; padding:9px 14px;
-    font-family:inherit; font-size:14px; outline:none; min-width:0;}
-  .va-foot button{background:var(--accent,#E8A33D); border:none; color:#1C2321; font-weight:800;
-    padding:9px 16px; border-radius:999px; cursor:pointer; font-family:inherit; flex-shrink:0;}
-  @media (min-width:1024px){ #vaFab{left:28px; bottom:28px;} #vaPanel{left:28px; right:auto; bottom:96px; width:400px; margin:0;} }
-  @media (prefers-reduced-motion:reduce){ #vaFab.va-live::before{animation:none!important} }
+  .va-card button{margin-top:6px; color:#fff; border:none; padding:7px 16px; border-radius:999px;
+    font-weight:800; font-size:12.5px; cursor:pointer; font-family:inherit;
+    background:linear-gradient(135deg,#12876F,#0A4E42); box-shadow:0 6px 16px -4px rgba(15,110,93,.6); transition:.2s;}
+  .va-card button:hover{transform:translateY(-1px);}
+  .va-chips{display:flex; flex-wrap:wrap; gap:7px; margin-top:10px;}
+  .va-chips button{background:linear-gradient(135deg,#EAF4F0,#D9EBE2); color:var(--primary-dark,#0A4E42);
+    border:1px solid rgba(15,110,93,.3); padding:7px 13px; border-radius:999px; font-size:12.5px;
+    font-weight:700; cursor:pointer; font-family:inherit; transition:.2s;}
+  .va-chips button:hover{transform:translateY(-2px); box-shadow:0 7px 16px -6px rgba(15,110,93,.55);}
+  .va-foot{display:flex; gap:8px; padding:11px 12px; border-top:1px solid rgba(232,163,61,.45);
+    background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(251,243,223,.85));}
+  .va-foot input{flex:1; border:1.5px solid var(--line,#E7E2D6); border-radius:999px; padding:10px 15px;
+    font-family:inherit; font-size:14px; outline:none; min-width:0; transition:.2s; background:#fff;}
+  .va-foot input:focus{border-color:#E8A33D; box-shadow:0 0 0 3px rgba(232,163,61,.3);}
+  .va-foot button{border:none; color:#3A2A04; font-weight:800; padding:10px 18px; border-radius:999px;
+    cursor:pointer; font-family:inherit; flex-shrink:0; transition:.2s;
+    background:linear-gradient(135deg,#F6C667,#E8A33D); box-shadow:0 7px 18px -5px rgba(210,145,30,.75);}
+  .va-foot button:hover{transform:translateY(-1px);}
+  @media (min-width:1024px){ #vaFab{left:28px; bottom:28px;} #vaPanel{left:28px; right:auto; bottom:102px; width:410px; margin:0;} }
+  @media (prefers-reduced-motion:reduce){
+    #vaFab,#vaFab::after,#vaFab.va-live::before,#vaPanel.va-open,.va-status.va-listening{animation:none!important}
+  }
 </style>
 
 <button id="vaFab" type="button" aria-label="ভয়েসে কথা বলুন" title="ভয়েসে কথা বলুন — যেমন: মামা, মধু আছে নাকি?">
@@ -4090,7 +4141,15 @@ if(typeof module !== 'undefined') module.exports = FZ;
     honeyPrices: 'সুন্দরবনের খাঁটি মধু ২৫০ গ্রাম ৪৫০ টাকা, ৫০০ গ্রাম ৮০০ টাকা, আর ১ কেজি ১,৫০০ টাকা।',
     delivery: 'ঢাকার ভিতরে ডেলিভারি চার্জ ৬০ টাকা, পৌঁছাতে ৪৮ ঘণ্টা লাগে। ঢাকার বাইরে ডেলিভারি চার্জ ১৩০ টাকা, পৌঁছাতে ৩ থেকে ৭ দিন লাগে।',
     cod: 'ক্যাশ অন ডেলিভারি আছে ঢাকা, ফেনী, খুলনা আর সাতক্ষীরায়। অন্য জেলায় বিকাশ বা নগদে অগ্রিম পেমেন্ট করতে হবে, আর অগ্রিম পেমেন্টে ডেলিভারি চার্জে ৩০ টাকা ছাড় পাবেন।',
-    order: 'অর্ডার করতে পণ্যটি বেছে কার্টে যোগ করুন, তারপর চেকআউটে আপনার নাম, মোবাইল নম্বর আর ঠিকানা দিয়ে অর্ডার নিশ্চিত করুন।'
+    orderSteps: [
+      'প্রথমে পণ্যটিতে চাপ দিন। মধু হলে সাইজ বেছে নিন — ২৫০ গ্রাম ৪৫০ টাকা, ৫০০ গ্রাম ৮০০ টাকা, ১ কেজি ১,৫০০ টাকা।',
+      'পরিমাণ ঠিক করে “কার্টে যোগ করুন” চাপুন, অথবা সরাসরি “এখনই কিনুন” চাপুন।',
+      'কার্ট থেকে “চেকআউট করুন” বাটনে যান।',
+      'আপনার পুরো নাম, মোবাইল নম্বর, জেলা, উপজেলা আর বিস্তারিত ঠিকানা লিখুন।',
+      'পেমেন্ট বেছে নিন: ঢাকা, ফেনী, খুলনা ও সাতক্ষীরায় ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে টাকা দেবেন। অন্য জেলায় বিকাশ বা নগদে অগ্রিম পেমেন্ট, ডেলিভারি চার্জে ৩০ টাকা ছাড়; টাকা পাঠিয়ে ট্রানজেকশন আইডি বসাবেন।',
+      'শেষে “অর্ডার নিশ্চিত করুন” চাপুন। সাইন-ইন চাইলে Google দিয়ে সাইন-ইন করুন। অর্ডার পেলে আমরা ফোনে নিশ্চিত করে পাঠিয়ে দেব।',
+      'ডেলিভারি: ঢাকার ভিতরে ৬০ টাকা, ৪৮ ঘণ্টা। ঢাকার বাইরে ১৩০ টাকা, ৩ থেকে ৭ দিন।'
+    ]
   };
   var SESSION_SECONDS = 90; /* একবারে সর্বোচ্চ দেড় মিনিট কথা */
 
@@ -4122,6 +4181,25 @@ if(typeof module !== 'undefined') module.exports = FZ;
     logEl.appendChild(div);
     bodyEl.scrollTop = bodyEl.scrollHeight;
     return div;
+  }
+
+  /* অর্ডারের ধাপগুলো সুন্দর তালিকা আকারে স্ক্রিনে দেখানো */
+  function addOrderSteps(){
+    var ol = document.createElement('ol');
+    ol.className = 'va-steps';
+    FACTS.orderSteps.forEach(function(step, i){
+      var li = document.createElement('li');
+      li.setAttribute('data-n', bnNum(i + 1));
+      li.textContent = step;
+      ol.appendChild(li);
+    });
+    logEl.appendChild(ol);
+    bodyEl.scrollTop = bodyEl.scrollHeight;
+  }
+  function orderStepsSpeech(){
+    return 'অবশ্যই, ধাপে ধাপে বলছি। ' + FACTS.orderSteps.map(function(step, i){
+      return 'ধাপ ' + bnNum(i + 1) + ': ' + step;
+    }).join(' ') + ' কোনো ধাপে আটকে গেলে আবার জিজ্ঞেস করুন, আমি আছি।';
   }
 
   /* ---------- মুখে উত্তর (Text-to-Speech) ---------- */
@@ -4219,12 +4297,26 @@ if(typeof module !== 'undefined') module.exports = FZ;
       speak(reply, function(){ stopSession(false); });
       return;
     }
+    var wantsOrderSteps =
+      /(অর্ডার|order)/.test(t) && /(কীভাবে|কিভাবে|কেমন করে|করব|করতে|করি|নিয়ম|ধাপ|process|how|চাই)/.test(t) && !/(ট্র্যাক|track|বাতিল)/.test(t)
+      || /(কিনব|কিনতে|কেনা)/.test(t) && /(কীভাবে|কিভাবে|কেমন করে|how)/.test(t);
+    if(wantsOrderSteps){
+      reply = orderStepsSpeech();
+      addMsg('অ্যাসিস্ট্যান্ট', 'অবশ্যই! অর্ডার করা খুব সহজ — ধাপে ধাপে নিচে দিলাম, মুখেও বলে দিচ্ছি 👇');
+      addOrderSteps();
+      var honey = findProducts('মধু').matches[0];
+      if(honey) showProductCard(honey);
+      setStatus('উত্তর দিচ্ছি...');
+      speak(reply, function(){
+        if(sessionOn) listen();
+        else setStatus('আবার কথা বলতে মাইক বাটনে চাপ দিন।');
+      });
+      return;
+    }
     if(/(ক্যাশ|cod|পেমেন্ট|বিকাশ|নগদ|অগ্রিম|টাকা দেব|পরিশোধ)/.test(t)){
       reply = FACTS.cod;
     } else if(/(ডেলিভারি|delivery|পৌঁছা|কুরিয়ার|চার্জ)/.test(t)){
       reply = FACTS.delivery;
-    } else if(/(অর্ডার|order|কিনব|কিনতে|কেনা)/.test(t) && !/(আছে|দাম)/.test(t)){
-      reply = FACTS.order;
     } else {
       var found = findProducts(q);
       var isHoney = /(মধু|honey|modhu)/.test(t);
