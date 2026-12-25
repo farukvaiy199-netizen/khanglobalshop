@@ -1176,9 +1176,9 @@ async function sendOrderSms(id,type){
     try{
       let to=String(o.phone).replace(/[^0-9]/g,''); if(to.startsWith('0')) to='88'+to; if(!to.startsWith('+')) to='+'+to;
       const r=await courierFetch('https://api.nishchit.tech/v1/messages',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':o.id+'-'+type+'-'+Date.now()},body:JSON.stringify({to,body:msg,reference:o.id})});
-      if(!r.ok) throw new Error(r.status);
+      if(!r.ok){ const t=await r.text(); throw new Error(r.status+' '+t.slice(0,120)); }
       toast('SMS অটোমেটিক পাঠানো হয়েছে ✓');
-    }catch(e){ toast('⚠️ SMS যায়নি — API Key/ব্যালান্স দেখুন'); return; }
+    }catch(e){ toast('⚠️ SMS যায়নি: '+e.message); return; }
   } else {
     window.location.href = 'sms:'+o.phone+'?&body='+encodeURIComponent(msg);
   }
