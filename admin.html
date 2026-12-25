@@ -1140,8 +1140,8 @@ async function viewOrder(id){
     </select>
     <button class="checkout-btn" onclick="updateOrder('${o.id}')">আপডেট করুন</button>
     <button class="mini-btn" style="width:100%; margin-top:8px; padding:10px;" onclick="printInvoice('${o.id}')">🧾 ইনভয়েস প্রিন্ট করুন</button>
-    <button class="mini-btn" style="width:100%; margin-top:8px; padding:10px;" onclick="sendOrderSms('${o.id}','received')">✉️ SMS ১: অর্ডার পেয়েছি</button>
-    <button class="mini-btn" style="width:100%; margin-top:8px; padding:10px;" onclick="sendOrderSms('${o.id}','shipped')">✉️ SMS ২: কুরিয়ারে পাঠানো হয়েছে</button>
+    <button class="mini-btn" style="width:100%; margin-top:8px; padding:10px;" onclick="sendOrderSms('${o.id}','received')">✉️ SMS ১: অর্ডার কনফার্ম হয়েছে</button>
+    <button class="mini-btn" style="width:100%; margin-top:8px; padding:10px;" onclick="sendOrderSms('${o.id}','shipped')">✉️ SMS ২: কুরিয়ারে পাঠানো হয়েছে (ট্র্যাকিংসহ)</button>
 
   `;
   openModal('orderModal');
@@ -1150,9 +1150,10 @@ async function viewOrder(id){
 function saveSmsKey(){ localStorage.setItem('kgs_sms_api_key', document.getElementById('setSmsApiKey').value.trim()); toast('SMS Key সেভ হয়েছে ✓'); }
 function sendOrderSms(id,type){
   const o=window._currentOrderForPrint; if(!o) return;
+  const trk = o.steadfastTrackingId || o.pathaoConsignmentId || o.courierOrderId || '';
   const msg = type==='received'
-    ? `Khan Global Shop: আপনার অর্ডার ${o.id} পেয়েছি। মোট ৳${o.total}। ধন্যবাদ!`
-    : `Khan Global Shop: আপনার অর্ডার ${o.id} কুরিয়ারে পাঠানো হয়েছে। মোট ৳${o.total}। ধন্যবাদ!`;
+    ? `Khan Global Shop: আপনার অর্ডার ${o.id} কনফার্ম করা হয়েছে। মোট ৳${o.total}। ধন্যবাদ!`
+    : `Khan Global Shop: আপনার অর্ডার ${o.id} কুরিয়ারে পাঠানো হয়েছে। ট্র্যাকিং আইডি: ${trk || 'শীঘ্রই জানানো হবে'}। মোট ৳${o.total}। ধন্যবাদ!`;
   window.location.href = 'sms:'+o.phone+'?&body='+encodeURIComponent(msg);
 }
 async function updateOrder(id){
