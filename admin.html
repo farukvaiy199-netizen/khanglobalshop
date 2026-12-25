@@ -1175,7 +1175,7 @@ async function sendOrderSms(id,type){
   if(key){
     try{
       let to=String(o.phone).replace(/[^0-9]/g,''); if(to.startsWith('0')) to='88'+to; if(!to.startsWith('+')) to='+'+to;
-      const r=await fetch('https://api.nishchit.tech/v1/messages',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':o.id+'-'+type+'-'+Date.now()},body:JSON.stringify({to,body:msg,reference:o.id})});
+      const r=await courierFetch('https://api.nishchit.tech/v1/messages',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':o.id+'-'+type+'-'+Date.now()},body:JSON.stringify({to,body:msg,reference:o.id})});
       if(!r.ok) throw new Error(r.status);
       toast('SMS অটোমেটিক পাঠানো হয়েছে ✓');
     }catch(e){ toast('⚠️ SMS যায়নি — API Key/ব্যালান্স দেখুন'); return; }
@@ -1192,7 +1192,7 @@ async function autoSmsForOrder(orderId,type,tracking){
     const tpl=type==='received'?(localStorage.getItem('kgs_sms1')||SMS_DEF1):(localStorage.getItem('kgs_sms2')||SMS_DEF2);
     const msg=tpl.replaceAll('{order}',o.id).replaceAll('{total}',o.total).replaceAll('{tracking}',trk||'শীঘ্রই জানানো হবে').replaceAll('{name}',o.customer||'').replaceAll('{address}',o.address||'').replaceAll('{phone}',o.phone||'');
     let to=String(o.phone).replace(/[^0-9]/g,''); if(to.startsWith('0')) to='88'+to; if(!to.startsWith('+')) to='+'+to;
-    const r=await fetch('https://api.nishchit.tech/v1/messages',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':o.id+'-'+type+'-'+trk},body:JSON.stringify({to,body:msg,reference:o.id})});
+    const r=await courierFetch('https://api.nishchit.tech/v1/messages',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':o.id+'-'+type+'-'+trk},body:JSON.stringify({to,body:msg,reference:o.id})});
     if(r.ok){ const log=JSON.parse(localStorage.getItem('kgs_sms_log')||'[]'); log.push({time:new Date().toLocaleString('en-GB'),order:o.id,phone:o.phone,msg}); localStorage.setItem('kgs_sms_log',JSON.stringify(log)); toast('কুরিয়ার SMS অটোমেটিক গেছে ✓'); }
   }catch(e){}
 }
