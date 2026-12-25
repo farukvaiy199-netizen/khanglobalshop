@@ -4055,6 +4055,12 @@ if(typeof module !== 'undefined') module.exports = FZ;
   .va-msg .va-who{font-weight:800; font-size:11px; letter-spacing:.4px; display:block; margin-bottom:2px;}
   .va-msg.va-user .va-who{color:#8a6d1f;}
   .va-msg.va-bot .va-who{color:var(--primary,#0F6E5D);}
+  .va-status.va-speaking{color:#0A4E42; animation:vaBlink 1.1s ease-in-out infinite;}
+  .va-replay{display:inline-flex; align-items:center; gap:5px; margin-top:7px; border:1px solid rgba(15,110,93,.35);
+    background:rgba(255,255,255,.75); color:#0A4E42; font-family:inherit; font-size:12px; font-weight:800;
+    padding:5px 12px; border-radius:999px; cursor:pointer; transition:.2s;}
+  .va-replay:hover{background:#fff; transform:translateY(-1px); box-shadow:0 5px 12px -5px rgba(15,110,93,.55);}
+  .va-replay:active{transform:scale(.96);}
   /* অর্ডারের ধাপে-ধাপে গাইড */
   .va-steps{list-style:none; margin:4px 0 12px; padding:12px 14px; border-radius:18px;
     background:linear-gradient(160deg,#FFFDF7,#FBF3DF); border:1px solid rgba(232,163,61,.6);
@@ -4173,6 +4179,7 @@ if(typeof module !== 'undefined') module.exports = FZ;
 
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
   var rec = null, sessionOn = false, speaking = false, listening = false, speakSeq = 0;
+  var recActive = false; /* recognition সত্যিই চলছে কিনা */
   var secondsLeft = SESSION_SECONDS, tickTimer = null, noSpeechCount = 0;
 
   function esc(s){
@@ -4183,12 +4190,30 @@ if(typeof module !== 'undefined') module.exports = FZ;
   function bnNum(n){ var x=String(n); if(/^\d{4,}$/.test(x)) x=x.replace(/\B(?=(\d{3})+(?!\d))/g, ','); return x.replace(/[0-9]/g, function(d){ return '০১২৩৪৫৬৭৮৯'[d]; }); }
   function setStatus(text, listeningNow){
     statusEl.textContent = text;
-    statusEl.className = 'va-status' + (listeningNow ? ' va-listening' : '');
+    statusEl.className = 'va-status' + (listeningNow ? ' va-listening' : (speaking ? ' va-speaking' : ''));
   }
-  function addMsg(who, text){
+  function addMsg(who, text, speakText){
     var div = document.createElement('div');
     div.className = 'va-msg ' + (who === 'আপনি' ? 'va-user' : 'va-bot');
     div.innerHTML = '<span class="va-who">' + esc(who) + '</span>' + esc(text);
+    if(who !== 'আপনি'){
+      /* ব্যাকআপ: অটো-প্লে আটকে গেলেও চাপ দিলেই উত্তরটা শোনা যাবে
+         (বাটনের চাপটাই ব্রাউজারের কাছে user gesture) */
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'va-replay';
+      btn.textContent = '🔊 শুনুন';
+      btn.setAttribute('aria-label', 'উত্তরটা শুনুন');
+      btn.addEventListener('click', function(){
+        if(rec){ try{ rec.abort(); }catch(e){} listening = false; }
+        speak(speakText || text, function(){
+          if(sessionOn) listen();
+          else setStatus('আবার কথা বলতে মাইক বাটনে চাপ দিন।');
+        });
+      });
+      div.appendChild(document.createElement('br'));
+      div.appendChild(btn);
+    }
     logEl.appendChild(div);
     bodyEl.scrollTop = bodyEl.scrollHeight;
     return div;
@@ -4214,8 +4239,8 @@ if(typeof module !== 'undefined') module.exports = FZ;
   }
 
   /* ---------- মুখে উত্তর (Text-to-Speech) ---------- */
-  var cachedVoices = [], speechPrimed = false, resumeTimer = null;
-  var ttsAudio = null, ttsAudioPrimed = false;
+  var cachedVoices = [], resumeTimer = null;
+  var currentAudio = null; /* এখন বাজছে এমন অডিও (থামানোর জন্য) */
   function refreshVoices(){
     if(!('speechSynthesis' in window)) return cachedVoices;
     try{
@@ -4241,47 +4266,27 @@ if(typeof module !== 'undefined') module.exports = FZ;
       return /^bn/i.test(v.lang || '') || /bengali|বাংলা/i.test(v.name || '');
     });
   }
-  /* অনলাইন বাংলা অডিওর জন্য একটাই Audio এলিমেন্ট বারবার ব্যবহার —
-     ব্যবহারকারীর চাপে একবার আনলক হলে পরের উত্তরগুলোও বাজে */
-  function getTtsAudio(){
-    if(!ttsAudio){ ttsAudio = new Audio(); ttsAudio.preload = 'auto'; }
-    return ttsAudio;
-  }
   function stopTtsAudio(){
-    if(ttsAudio){
-      try{ ttsAudio.pause(); }catch(e){}
-      ttsAudio.onended = null; ttsAudio.onerror = null; ttsAudio.onplaying = null;
+    if(currentAudio){
+      var a = currentAudio;
+      currentAudio = null;
+      a.onended = null; a.onerror = null; a.onplaying = null; a.oncanplay = null;
+      try{ a.pause(); }catch(e){}
+      try{ a.removeAttribute('src'); a.load(); }catch(e){}
     }
   }
-  /* ব্যবহারকারীর চাপের মুহূর্তেই TTS আনলক করা (Android/Chrome-এ জরুরি) */
+  /* আগে এখানে silent prime অডিও/utterance বাজানো হতো — সেটাই বিপদ:
+     একই Audio এলিমেন্টে data-URI prime আটকে থাকলে বা volume-0 utterance
+     কিউতে ঝুলে থাকলে আসল উত্তর আর বাজত না (শুধু লেখা আসত)।
+     এখন prime নেই: মাইক/চিপ/🔊 বাটনের চাপের ভিতরেই সরাসরি আসল
+     অডিও play() হয়, সেটাই ব্রাউজারের কাছে যথেষ্ট user gesture। */
   function primeSpeech(){
-    /* অনলাইন অডিওও চাপের মুহূর্তে আনলক করা (autoplay বাধা এড়াতে) */
-    try{
-      if(!ttsAudioPrimed){
-        ttsAudioPrimed = true;
-        var a = getTtsAudio();
-        a.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
-        var p = a.play();
-        if(p && p.then) p.then(function(){
-          if(a.src.indexOf('data:') === 0) a.pause();
-        }).catch(function(){});
-      }
-    }catch(e){}
-    if(!('speechSynthesis' in window)) return;
-    try{
-      refreshVoices();
-      window.speechSynthesis.resume();
-      if(!speechPrimed){
-        speechPrimed = true;
-        var u = new SpeechSynthesisUtterance(' ');
-        u.lang = 'bn-BD'; u.volume = 0;
-        window.speechSynthesis.speak(u);
-      }
-    }catch(e){}
+    refreshVoices();
+    try{ if('speechSynthesis' in window) window.speechSynthesis.resume(); }catch(e){}
   }
   function logSpeechError(err){
     try{ console.warn('[voice-assistant] speechSynthesis error:', err); }catch(e){}
-    addMsg('অ্যাসিস্ট্যান্ট', '⚠️ ভয়েসে বলা যায়নি (' + err + ') — উত্তরটা লেখা আছে, পড়ে নিন। ফোনের সেটিংসে বাংলা Text-to-Speech চালু আছে কিনা দেখুন।');
+    addMsg('অ্যাসিস্ট্যান্ট', '⚠️ অটো-ভয়েসে বলা যায়নি (' + err + ') — উপরের উত্তরের 🔊 শুনুন বাটনে চাপ দিন, তাহলেই শোনা যাবে।');
   }
   function chunkText(text){
     var parts = String(text).match(/[^।.!?\n]+[।.!?]+|[^।.!?\n]+$/g) || [String(text)];
@@ -4416,11 +4421,17 @@ if(typeof module !== 'undefined') module.exports = FZ;
       if(finished || seq !== speakSeq) return;
       if(idx >= chunks.length){ finish(); return; }
       var chunk = chunks[idx];
-      var audio = getTtsAudio();
+      /* প্রতি টুকরোয় একদম নতুন Audio — আগের prime/pause/src-বদলের
+         কোনো ঝুলে-থাকা অবস্থা নতুন অডিওকে আটকাতে পারে না */
+      var audio = new Audio();
+      audio.preload = 'auto';
+      currentAudio = audio;
       var advanced = false, playing = false;
+      if(seq === speakSeq) setStatus('🔊 বলছি...');
       function advance(){
         if(advanced || finished || seq !== speakSeq) return;
         advanced = true; idx++;
+        if(currentAudio === audio) currentAudio = null;
         playChunk();
       }
       audio.onplaying = function(){
@@ -4428,12 +4439,17 @@ if(typeof module !== 'undefined') module.exports = FZ;
         if(seq === speakSeq) setStatus('🔊 বলছি...');
       };
       audio.onended = advance;
-      audio.onerror = function(){ if(!advanced) fail(); };
+      audio.onerror = function(){ if(!advanced && !playing) fail(); };
       audio.src = 'https://translate.google.com/translate_tts?ie=UTF-8&tl=bn&client=tw-ob&q=' +
         encodeURIComponent(chunk);
+      try{ audio.load(); }catch(e){}
       var p;
       try{ p = audio.play(); }catch(e){ fail(); return; }
-      if(p && p.catch) p.catch(function(){ if(!advanced && !playing) fail(); });
+      if(p && p.catch) p.catch(function(err){
+        /* AbortError মানে নতুন উত্তর এসে এটা থামিয়েছে — ফলব্যাক নয় */
+        if(err && err.name === 'AbortError') return;
+        if(!advanced && !playing && seq === speakSeq) fail();
+      });
       /* নেট ধীর হলে/অডিও আটকে গেলে অনন্ত অপেক্ষা নয় — ফলব্যাকে যাওয়া */
       setTimeout(function(){
         if(!playing && !advanced && seq === speakSeq) fail();
@@ -4451,27 +4467,26 @@ if(typeof module !== 'undefined') module.exports = FZ;
     text = String(text || '').replace(/WhatsApp/gi, 'হোয়াটসঅ্যাপ');
     var seq = ++speakSeq;
     speaking = true;
-    /* আগের অনলাইন অডিও থামানো + মাইক বন্ধ — নিজের গলা নিজে শুনবে না।
-       speechSynthesis এখানে cancel নয়: cancel-এর ঠিক পরেই speak() দিলে
-       Chrome নতুন utterance গিলে ফেলে — সেটা speakViaSynth নিজে সামলায়। */
+    setStatus('🔊 বলছি...');
+    /* আগে মাইক পুরোপুরি বন্ধ (listening ফ্ল্যাগ যাই হোক) — recognition
+       চালু থাকলে Android অডিও রুট আটকে রাখতে পারে, আর নিজের গলা
+       নিজে শুনে ফেলার ঝুঁকিও থাকে। speaking আগেই true, তাই rec.onend
+       এসে আবার listen() চালু করবে না; বলা শেষে done() আবার শুনবে। */
+    if(rec && recActive){ try{ rec.abort(); }catch(e){} }
+    listening = false;
     stopTtsAudio();
-    if(rec && listening){ try{ rec.abort(); }catch(e){} listening = false; }
-    if(hasBengaliVoice()){
-      /* বাংলা ভয়েস আছে — সেটাই আগে; পুরোপুরি ব্যর্থ হলে অনলাইন অডিও */
-      speakViaSynth(text, done, seq, function(){
-        speakViaGoogle(text, done, seq, function(rest){
-          speakViaSynth(rest, done, seq, null);
-        });
-      });
-    } else {
-      /* বাংলা ভয়েস নেই — অনলাইন বাংলা অডিও; ব্যর্থ হলে speechSynthesis */
-      if('speechSynthesis' in window){
-        try{ window.speechSynthesis.cancel(); }catch(e){}
-      }
-      speakViaGoogle(text, done, seq, function(rest){
-        speakViaSynth(rest, done, seq, null);
-      });
+    if('speechSynthesis' in window){
+      try{ window.speechSynthesis.cancel(); }catch(e){}
     }
+    /* সবসময় অনলাইন বাংলা অডিও আগে। কারণ: অনেক Android ফোনে ভয়েস
+       তালিকায় বাংলা ভয়েসের নাম থাকে, কিন্তু ডেটা ডাউনলোড না থাকায়
+       speechSynthesis নীরবে "বলে" শেষ করে দেয় — onstart আসে, শব্দ
+       আসে না, ফলব্যাকেও যাওয়া হয় না। Google অডিও সত্যিকারের mp3,
+       বাজলে শোনা যাবেই; ব্যর্থ হলেই কেবল speechSynthesis ফলব্যাক। */
+    speakViaGoogle(text, done, seq, function(rest){
+      if(seq !== speakSeq) return;
+      speakViaSynth(rest, done, seq, null);
+    });
   }
 
   /* ---------- পণ্য খোঁজা ---------- */
@@ -4627,7 +4642,7 @@ if(typeof module !== 'undefined') module.exports = FZ;
       || /(কিনব|কিনতে|কেনা|নেব|নিতে)/.test(t) && /(কীভাবে|কিভাবে|কেমন করে)/.test(t);
     if(wantsOrderSteps){
       reply = orderStepsSpeech();
-      addMsg('অ্যাসিস্ট্যান্ট', 'অবশ্যই! অর্ডার করা খুব সহজ — ধাপে ধাপে নিচে দিলাম, মুখেও বলে দিচ্ছি 👇');
+      addMsg('অ্যাসিস্ট্যান্ট', 'অবশ্যই! অর্ডার করা খুব সহজ — ধাপে ধাপে নিচে দিলাম, মুখেও বলে দিচ্ছি 👇', reply);
       addOrderSteps();
       var honey = findProducts('মধু').matches[0];
       if(honey) showProductCard(honey);
@@ -4767,14 +4782,23 @@ if(typeof module !== 'undefined') module.exports = FZ;
         }
       }
     };
+    var ended = false;
     rec.onend = function(){
+      /* onend একবারই চলবে। আগে abort() থেকে দ্বিতীয় onend এসে একই
+         প্রশ্নের answer() আবার চালাত, আর প্রতিবার speak() আগের অডিও
+         বাতিল করে দিত — ফলে লেখা উত্তর আসত, শব্দ কখনোই বের হতো না। */
+      if(ended) return;
+      ended = true;
+      recActive = false;
       listening = false;
       if(!sessionOn) return;
       var q = finalText.trim();
-      if(q){ noSpeechCount = 0; answer(q); }
+      finalText = '';
+      if(q && !speaking){ noSpeechCount = 0; answer(q); }
       else if(!speaking){ setTimeout(listen, 250); }
     };
-    try{ rec.start(); }catch(e){ listening = false; }
+    recActive = true;
+    try{ rec.start(); }catch(e){ listening = false; recActive = false; }
   }
 
   /* ---------- সেশন (সর্বোচ্চ ৯০ সেকেন্ড) ---------- */
@@ -4816,6 +4840,7 @@ if(typeof module !== 'undefined') module.exports = FZ;
     timerEl.style.display = 'none';
     fab.classList.remove('va-live');
     if(rec){ try{ rec.abort(); }catch(e){} rec = null; }
+    recActive = false;
     listening = false;
     if(sayBye){
       var bye = 'ঠিক আছে, বন্ধ করলাম। ধন্যবাদ!';
