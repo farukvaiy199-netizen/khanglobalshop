@@ -583,7 +583,10 @@ body{background:linear-gradient(160deg,#DDF3EA 0%,#E3F2FB 50%,#D5EBF8 100%) fixe
     <div class="form-group"><label>কল API Key (ভবিষ্যতের জন্য)</label><input id="setCallApiKey" type="password" placeholder="Call API Key"></div>
     <div class="form-group"><label>SMS ১ — অর্ডার কনফার্মের লেখা</label><textarea id="setSms1" rows="3"></textarea></div>
     <div class="form-group"><label>SMS ২ — কুরিয়ারের লেখা</label><textarea id="setSms2" rows="3"></textarea></div>
-    <div class="form-group" style="font-size:12px;color:var(--ink-soft);">{order} = অর্ডার নং, {total} = মোট টাকা, {tracking} = ট্র্যাকিং আইডি, {name} = নাম, {address} = ঠিকানা, {phone} = নম্বর</div>
+    <div class="form-group"><label>SMS ৩ — পেমেন্ট রিমাইন্ডারের লেখা (অগ্রিম পেমেন্ট বাকি থাকলে)</label><textarea id="setSmsReminder" rows="3"></textarea></div>
+    <div class="form-group"><label>রিমাইন্ডার কত ঘণ্টা পর যাবে (০ = বন্ধ)</label><input id="setSmsReminderHours" type="number" min="0" max="168" step="1"></div>
+    <div class="form-group"><label>SMS ৪ — পেমেন্ট পাওয়া গেছে (Paid করলে অটো যাবে)</label><textarea id="setSmsPaid" rows="3"></textarea></div>
+    <div class="form-group" style="font-size:12px;color:var(--ink-soft);">{order} = অর্ডার নং, {total} = মোট টাকা, {tracking} = ট্র্যাকিং আইডি, {name} = নাম, {address} = ঠিকানা, {phone} = নম্বর, {amount} = এখন পাঠাতে হবে, {due} = বাকি টাকা</div>
     <button type="button" class="mini-btn primary" style="width:100%; padding:12px;" onclick="saveSmsSettings()">SMS সেটিংস সেভ করুন</button>
     <div class="sec-head" style="margin-top:20px;"><h3 style="font-size:15px;">📋 পাঠানো SMS-এর রেকর্ড</h3></div>
     <div id="smsLogList" style="font-size:12.5px;"></div>
@@ -1160,9 +1163,11 @@ async function viewOrder(id){
   window._currentOrderForPrint = o;
 }
 const SMS_DEF1='Khan Global Shop: আপনার অর্ডার কনফার্ম করা হয়েছে। নাম: {name}, ঠিকানা: {address}, নম্বর: {phone}, অর্ডার আইডি: {order}, মোট: ৳{total}। ধন্যবাদ!';
+const SMS_DEF_REMINDER='Khan Global Shop: আপনার অর্ডার {order}-এর অগ্রিম পেমেন্ট এখনো পাওয়া যায়নি। অনুগ্রহ করে ৳{amount} পাঠিয়ে TrxID দিন, নাহলে অর্ডারটি বাতিল হতে পারে। সাপোর্ট: 01792872209';
+const SMS_DEF_PAID='Khan Global Shop: আপনার অর্ডার {order}-এর পেমেন্ট পাওয়া গেছে ✓ মোট: ৳{total}, বাকি: ৳{due}। ধন্যবাদ! সাপোর্ট: 01792872209';
 const SMS_DEF2='🌟 Khan Global Shop থেকে সুখবর! আপনার অর্ডার {order} কুরিয়ারে রওনা দিয়েছে 🚚 ট্র্যাকিং আইডি: {tracking}। মোট: ৳{total}। যেকোনো প্রয়োজনে সাপোর্ট: 01792872209। আমাদের সঙ্গে থাকার জন্য আন্তরিক ধন্যবাদ 💚';
-function loadSmsSettings(){ const k=document.getElementById('setSmsApiKey'); if(k) k.value=localStorage.getItem('kgs_sms_api_key')||(DB.settingsSecure&&DB.settingsSecure.smsApiKey)||''; if(k&&k.value) localStorage.setItem('kgs_sms_api_key',k.value); const sk=document.getElementById('setSimApiKey'); if(sk) sk.value=localStorage.getItem('kgs_sim_api_key')||(DB.settingsSecure&&DB.settingsSecure.simApiKey)||''; const c=document.getElementById('setCallApiKey'); if(c) c.value=localStorage.getItem('kgs_call_api_key')||''; const a=document.getElementById('setSms1'); if(a) a.value=localStorage.getItem('kgs_sms1')||SMS_DEF1; const b=document.getElementById('setSms2'); if(b) b.value=localStorage.getItem('kgs_sms2')||SMS_DEF2; }
-async function saveSmsSettings(){ localStorage.setItem('kgs_sms_api_key', document.getElementById('setSmsApiKey').value.trim()); try{ DB.settingsSecure.smsApiKey=document.getElementById('setSmsApiKey').value.trim(); DB.settingsSecure.callApiKey=document.getElementById('setCallApiKey').value.trim(); DB.settingsSecure.simApiKey=(document.getElementById('setSimApiKey')||{value:''}).value.trim(); localStorage.setItem('kgs_sim_api_key',DB.settingsSecure.simApiKey); await persistSettingsSecure(); }catch(e){} localStorage.setItem('kgs_call_api_key', document.getElementById('setCallApiKey').value.trim()); localStorage.setItem('kgs_sms1', document.getElementById('setSms1').value.trim()||SMS_DEF1); localStorage.setItem('kgs_sms2', document.getElementById('setSms2').value.trim()||SMS_DEF2); toast('SMS সেটিংস সেভ হয়েছে ✓'); }
+function loadSmsSettings(){ const k=document.getElementById('setSmsApiKey'); if(k) k.value=localStorage.getItem('kgs_sms_api_key')||(DB.settingsSecure&&DB.settingsSecure.smsApiKey)||''; if(k&&k.value) localStorage.setItem('kgs_sms_api_key',k.value); const sk=document.getElementById('setSimApiKey'); if(sk) sk.value=localStorage.getItem('kgs_sim_api_key')||(DB.settingsSecure&&DB.settingsSecure.simApiKey)||''; const c=document.getElementById('setCallApiKey'); if(c) c.value=localStorage.getItem('kgs_call_api_key')||''; const a=document.getElementById('setSms1'); if(a) a.value=localStorage.getItem('kgs_sms1')||SMS_DEF1; const b=document.getElementById('setSms2'); if(b) b.value=localStorage.getItem('kgs_sms2')||SMS_DEF2; const r=document.getElementById('setSmsReminder'); if(r) r.value=localStorage.getItem('kgs_sms_reminder')||SMS_DEF_REMINDER; const rh=document.getElementById('setSmsReminderHours'); if(rh) rh.value=localStorage.getItem('kgs_sms_reminder_hours')??'2'; const p=document.getElementById('setSmsPaid'); if(p) p.value=localStorage.getItem('kgs_sms_paid')||SMS_DEF_PAID; }
+async function saveSmsSettings(){ localStorage.setItem('kgs_sms_api_key', document.getElementById('setSmsApiKey').value.trim()); try{ DB.settingsSecure.smsApiKey=document.getElementById('setSmsApiKey').value.trim(); DB.settingsSecure.callApiKey=document.getElementById('setCallApiKey').value.trim(); DB.settingsSecure.simApiKey=(document.getElementById('setSimApiKey')||{value:''}).value.trim(); localStorage.setItem('kgs_sim_api_key',DB.settingsSecure.simApiKey); await persistSettingsSecure(); }catch(e){} localStorage.setItem('kgs_call_api_key', document.getElementById('setCallApiKey').value.trim()); localStorage.setItem('kgs_sms1', document.getElementById('setSms1').value.trim()||SMS_DEF1); localStorage.setItem('kgs_sms2', document.getElementById('setSms2').value.trim()||SMS_DEF2); localStorage.setItem('kgs_sms_reminder', (document.getElementById('setSmsReminder')||{value:''}).value.trim()||SMS_DEF_REMINDER); localStorage.setItem('kgs_sms_reminder_hours', String(Math.max(0,parseInt((document.getElementById('setSmsReminderHours')||{value:'2'}).value)||0))); localStorage.setItem('kgs_sms_paid', (document.getElementById('setSmsPaid')||{value:''}).value.trim()||SMS_DEF_PAID); toast('SMS সেটিংস সেভ হয়েছে ✓'); }
 function renderSmsLog(){ const el=document.getElementById('smsLogList'); if(!el) return; const log=JSON.parse(localStorage.getItem('kgs_sms_log')||'[]'); el.innerHTML=log.length?log.slice().reverse().map(x=>'<div style="border-bottom:1px solid var(--line);padding:8px 0;"><b>'+x.order+'</b> · '+x.phone+' · '+x.time+'<br>'+x.msg+'</div>').join(''):'এখনো কোনো SMS পাঠানো হয়নি।'; }
 function downloadSmsLog(){ const log=JSON.parse(localStorage.getItem('kgs_sms_log')||'[]'); const csv='time,order,phone,message\n'+log.map(x=>[x.time,x.order,x.phone,'"'+String(x.msg).replaceAll('"','""')+'"'].join(',')).join('\n'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='sms-record.csv'; a.click(); }
 document.addEventListener('DOMContentLoaded', ()=>{loadSmsSettings(); renderSmsLog();}); setTimeout(()=>{loadSmsSettings(); renderSmsLog();},500);
@@ -1198,12 +1203,62 @@ async function autoSmsForOrder(orderId,type,tracking){
     if(r.ok){ const log=JSON.parse(localStorage.getItem('kgs_sms_log')||'[]'); log.push({time:new Date().toLocaleString('en-GB'),order:o.id,phone:o.phone,msg}); localStorage.setItem('kgs_sms_log',JSON.stringify(log)); toast('কুরিয়ার SMS অটোমেটিক গেছে ✓'); }
   }catch(e){}
 }
+
+/* ===== পেমেন্ট ফিচার (2026-12-30): রিমাইন্ডার + Paid SMS, একই SIM-first/Nishchit রুট ===== */
+function kgsSmsFill(tpl,o){
+  const amt = o.advanceAmount>0 ? o.advanceAmount : (o.total||0);
+  return tpl.replaceAll('{order}',o.id).replaceAll('{total}',o.total).replaceAll('{amount}',amt)
+    .replaceAll('{due}',o.dueAmount||0).replaceAll('{name}',o.customer||'')
+    .replaceAll('{address}',o.address||'').replaceAll('{phone}',o.phone||'')
+    .replaceAll('{tracking}',o.steadfastTrackingId||o.pathaoConsignmentId||o.courierOrderId||'শীঘ্রই জানানো হবে');
+}
+async function kgsSendSms(o,msg,type){
+  const key=localStorage.getItem('kgs_sms_api_key')||(DB.settingsSecure&&DB.settingsSecure.smsApiKey)||'';
+  if(!key || !o.phone) return false;
+  let to=String(o.phone).replace(/[^0-9]/g,''); if(to.startsWith('0')) to='88'+to; if(!to.startsWith('+')) to='+'+to;
+  let r=null; const simKey=localStorage.getItem('kgs_sim_api_key')||(DB.settingsSecure&&DB.settingsSecure.simApiKey)||'';
+  if(simKey){ try{ r=await courierFetch('https://api.infinireach.io/api/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','X-API-Key':simKey},body:JSON.stringify({to,from:'+8801792872209',channel:'sms',message:msg})}); if(!r.ok) r=null; }catch(e){ r=null; } }
+  if(!r){ try{ r=await courierFetch('https://api.nishchit.tech/v1/messages',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':o.id+'-'+type},body:JSON.stringify({to,body:msg,reference:o.id})}); }catch(e){ return false; } }
+  if(r && r.ok){ const log=JSON.parse(localStorage.getItem('kgs_sms_log')||'[]'); log.push({time:new Date().toLocaleString('en-GB'),order:o.id,phone:o.phone,msg}); localStorage.setItem('kgs_sms_log',JSON.stringify(log)); renderSmsLog(); return true; }
+  return false;
+}
+function kgsOrderAgeMs(o){
+  const c=o.createdAt;
+  let t=0;
+  if(c && typeof c.toDate==='function') t=c.toDate().getTime();
+  else if(c && c.seconds) t=c.seconds*1000;
+  else if(c) t=new Date(c).getTime();
+  if(!t && o.date) t=new Date(o.date+'T00:00:00+06:00').getTime();
+  return t ? Date.now()-t : 0;
+}
+async function checkPaymentReminders(){
+  try{
+    const hours=parseInt(localStorage.getItem('kgs_sms_reminder_hours')??'2');
+    if(!hours || hours<=0) return;
+    if(!ordersCache.length) await fetchAllOrders();
+    const sent=JSON.parse(localStorage.getItem('kgs_reminder_sent')||'[]');
+    const tpl=localStorage.getItem('kgs_sms_reminder')||SMS_DEF_REMINDER;
+    for(const o of ordersCache){
+      if(sent.includes(o.id)) continue;
+      if(o.payment!=='bkash' && o.payment!=='nagad') continue;
+      if(o.paymentStatus==='paid' || o.status==='cancelled' || o.status==='delivered') continue;
+      if(kgsOrderAgeMs(o) < hours*3600000) continue;
+      if(await kgsSendSms(o,kgsSmsFill(tpl,o),'reminder')){ sent.push(o.id); localStorage.setItem('kgs_reminder_sent',JSON.stringify(sent)); }
+    }
+  }catch(e){}
+}
+setTimeout(checkPaymentReminders,8000); setInterval(checkPaymentReminders,15*60*1000);
 async function updateOrder(id){
   const newStatus = document.getElementById('orderStatusChange').value;
   const newCourier = document.getElementById('orderCourierChange').value;
   const newPaymentStatus = document.getElementById('orderPaymentChange').value;
+  const _prevOrder = ordersCache.find(x=>x.id===id) || window._currentOrderForPrint || {};
   try{
     await fireDb.doc(`${ORDERS_COL}/${id}`).update({ status:newStatus, courier:newCourier, paymentStatus:newPaymentStatus });
+    if(newPaymentStatus==='paid' && _prevOrder.paymentStatus!=='paid'){
+      const _o=Object.assign({},_prevOrder,{id}); const _tpl=localStorage.getItem('kgs_sms_paid')||SMS_DEF_PAID;
+      if(await kgsSendSms(_o,kgsSmsFill(_tpl,_o),'paid')) toast('পেমেন্ট পাওয়া SMS ক্রেতাকে গেছে ✓');
+    }
     if(newStatus==='cancelled') await restoreStockForOrder(id);
     else await redeductStockForOrder(id);
     await refreshProducts();
@@ -2120,6 +2175,8 @@ function searchOrdersFor(text){
    ===================================================================== */
 let _ordersFetchedAt = 0;
 function normPhone(p){ return String(p || '').replace(/\D/g, '').replace(/^88/, ''); }
+function kgsDueBadge(o){ const due=o.paymentStatus==='paid'?0:((o.payment!=='cod'&&o.dueAmount>0)?o.dueAmount:(o.payment==='cod'?(o.total||0):0)); return due>0?'<br><span style="background:#fff4e0;color:#9a5b00;font-weight:700;font-size:11px;padding:2px 7px;border-radius:20px;">ডেলিভারিতে নিতে হবে ৳'+due+'</span>':''; }
+function kgsFakeBadge(o){ const ph=normPhone(o.phone); if(!ph) return ''; const bad=ordersCache.filter(x=>normPhone(x.phone)===ph&&(x.status==='cancelled'||(x.paymentStatus!=='paid'&&x.payment!=='cod'&&x.status!=='delivered'))).length; return bad>=2?'<br><span style="background:#ffe3e3;color:#b00020;font-weight:700;font-size:11px;padding:2px 7px;border-radius:20px;">⚠️ সতর্ক: এই নম্বরে '+bad+'টি বকেয়া/বাতিল অর্ডার</span>':''; }
 function adminOrderRowHtml(o){
   const trk = (o.steadfastTrackingId ? '<br><span style="color:var(--primary); font-weight:700;">Trk: ' + escapeHtml(o.steadfastTrackingId) + '</span>' : '') +
               (o.pathaoConsignmentId ? '<br><span style="color:var(--primary); font-weight:700;">Pathao: ' + escapeHtml(o.pathaoConsignmentId) + '</span>' : '') +
@@ -2127,9 +2184,9 @@ function adminOrderRowHtml(o){
               (o.cjTrackingNo ? '<br><span style="color:var(--primary); font-weight:700;">CJ: ' + escapeHtml(o.cjTrackingNo) + '</span>' : '');
   return '<tr>' +
     '<td><b>' + o.id + '</b></td>' +
-    '<td>' + escapeHtml(o.customer) + '<br><span style="color:var(--ink-soft); font-size:11px;">' + escapeHtml(o.phone) + '</span>' + (o.ownerEmail ? '<br><span style="color:var(--ink-soft); font-size:10px;">' + escapeHtml(o.ownerEmail) + '</span>' : '') + '</td>' +
+    '<td>' + escapeHtml(o.customer) + '<br><span style="color:var(--ink-soft); font-size:11px;">' + escapeHtml(o.phone) + '</span>' + (o.ownerEmail ? '<br><span style="color:var(--ink-soft); font-size:10px;">' + escapeHtml(o.ownerEmail) + '</span>' : '') + kgsFakeBadge(o) + '</td>' +
     '<td style="max-width:140px; font-size:11px; color:var(--ink-soft);">' + escapeHtml(o.address) + '</td>' +
-    '<td>৳' + o.total + '</td>' +
+    '<td>৳' + o.total + kgsDueBadge(o) + '</td>' +
     '<td style="font-size:11px;"><b>' + paymentMethodLabel(o.payment) + '</b>' + (o.transactionId ? '<br><span style="color:var(--primary); font-weight:700;">TrxID: ' + escapeHtml(o.transactionId) + '</span>' : '') + '</td>' +
     '<td><span class="status-pill ' + o.status + '">' + statusLabel(o.status) + '</span>' + (o.cancelledBy === 'customer' ? '<br><span style="font-size:10px; color:var(--ink-soft);">(গ্রাহক বাতিল করেছেন)</span>' : '') + '</td>' +
     '<td><span class="status-pill ' + o.paymentStatus + '">' + (o.paymentStatus === 'paid' ? 'Paid' : 'Unpaid') + '</span></td>' +
@@ -2395,9 +2452,15 @@ async function renderSales(){
   document.getElementById('salesTop').innerHTML = top.length ? top.map(([n, v], i)=>
     '<div class="acct-row" style="cursor:default;"><div class="acct-av">' + (i + 1) + '</div><div class="acct-tx"><b>' + escapeHtml(n) + '</b><span>' + v.qty + 'টি বিক্রি</span></div><div class="acct-meta" style="font-size:13px; font-weight:800; color:var(--primary);">' + taka(v.amt) + '</div></div>').join('')
     : '<div style="text-align:center; color:var(--ink-soft); font-size:13px; padding:16px;">এই সময়ে কোনো বিক্রি নেই</div>';
+  const todayStr = bdDateStr(0);
+  const todayPay = {bkash:0,nagad:0,cod:0};
+  ordersCache.forEach(o=>{ if(o.date!==todayStr || o.status==='cancelled') return;
+    if(o.payment==='bkash'||o.payment==='nagad'){ if(o.paymentStatus==='paid') todayPay[o.payment]+=(o.advanceAmount>0?o.advanceAmount:(o.total||0)); }
+    else if(o.paymentStatus==='paid'||o.status==='delivered') todayPay.cod+=(o.total||0); });
+  const todayLine = '<div class="set-list" style="margin-bottom:10px;"><div class="set-row" style="cursor:default;"><div class="set-tx"><b>আজকের পেমেন্ট</b><span>বিকাশ ৳'+todayPay.bkash.toLocaleString()+' · নগদ ৳'+todayPay.nagad.toLocaleString()+' · COD ৳'+todayPay.cod.toLocaleString()+'</span></div></div></div>';
   const pay = {}; valid.forEach(o=>{ pay[o.payment] = (pay[o.payment]||0) + 1; });
-  document.getElementById('salesPay').innerHTML = Object.keys(pay).length ? '<div class="set-list">' + Object.entries(pay).sort((a,b)=>b[1]-a[1]).map(([m,c])=>
-    '<div class="set-row" style="cursor:default;"><div class="set-tx"><b>' + paymentMethodLabel(m) + '</b></div><b>' + c + 'টি</b><span style="font-size:11px; color:var(--ink-soft); margin-left:8px;">' + Math.round(c / valid.length * 100) + '%</span></div>').join('') + '</div>' : '';
+  document.getElementById('salesPay').innerHTML = todayLine + (Object.keys(pay).length ? '<div class="set-list">' + Object.entries(pay).sort((a,b)=>b[1]-a[1]).map(([m,c])=>
+    '<div class="set-row" style="cursor:default;"><div class="set-tx"><b>' + paymentMethodLabel(m) + '</b></div><b>' + c + 'টি</b><span style="font-size:11px; color:var(--ink-soft); margin-left:8px;">' + Math.round(c / valid.length * 100) + '%</span></div>').join('') + '</div>' : '');
 }
 
 /* ---------- বিভাগ ব্যবস্থাপনা ---------- */
