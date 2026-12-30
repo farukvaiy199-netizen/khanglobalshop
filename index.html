@@ -4471,7 +4471,7 @@ if(typeof module !== 'undefined') module.exports = FZ;
 
   /* ---------- আগে থেকে বানানো বাংলা অডিও (সবচেয়ে নির্ভরযোগ্য) ----------
      ফোনে বাংলা TTS না থাকলে / Google TTS আটকে গেলে এগুলোই বাজবে।
-     ফাইলগুলো সাইটের audio/ ফোল্ডারে আছে (bn-BD নারী কণ্ঠ)। */
+     ফাইলগুলো সাইটের audio/ ফোল্ডারে আছে (bn-IN Tanishaa নারী কণ্ঠ, ধীর ও আন্তরিক ভঙ্গিতে, 2026-12-30 আপগ্রেড)। */
   var AUDIO_KEYS = ['greeting','greeting-reply','name','goodbye-thanks','goodbye-timeout','goodbye-stop','honey-price','honey-stock','honey-out','delivery','payment','cod','order-steps','tracking','returns','contact','address','purity','usage','storage','size-advice','discount','district-dhaka','district-feni','district-khulna','district-satkhira','district-advance','size-250','size-500','size-1kg','unknown','product-available','product-out','not-available-rice','not-available-dal','not-available-oil','not-available-ghee','not-available-dates','not-available-kalojira'];
   function inferAudioKey(text){
     var t = String(text || '');
@@ -4707,14 +4707,14 @@ if(typeof module !== 'undefined') module.exports = FZ;
     }
     /* বিদায় / ধন্যবাদ */
     if(/(বিদায়|ধন্যবাদ|থ্যাংক|bye|thanks)/.test(t) && !/(দাম|আছে|ডেলিভারি|অর্ডার)/.test(t)){
-      reply = 'ধন্যবাদ! আবার দরকার হলে মাইক বাটনে চাপ দিয়ে ডাকবেন। ভালো থাকবেন।';
+      reply = 'আপনাকেও অনেক ধন্যবাদ! আবার দরকার হলে মাইক বাটনে চাপ দিয়ে ডাকবেন, আমি আছি। ভালো থাকবেন।';
       addMsg('অ্যাসিস্ট্যান্ট', reply, null, 'goodbye-thanks');
       speak(reply, function(){ stopSession(false); }, 'goodbye-thanks');
       return;
     }
     /* সালাম / হ্যালো (শুধু অভিবাদন হলে) */
     if(/(সালাম|হ্যালো|hello|আসসালামু|হাই)/.test(t) && !/(দাম|আছে|ডেলিভারি|অর্ডার|মধু|কত)/.test(t)){
-      return finish('ওয়ালাইকুম আসসালাম! খান গ্লোবাল শপে স্বাগতম। কী লাগবে বলুন — যেমন, মধু আছে নাকি, দাম কত, বা ডেলিভারি চার্জ কত?', false, 'greeting-reply');
+      return finish('ওয়ালাইকুম আসসালাম! খান গ্লোবাল শপে স্বাগতম। জি, বলুন, আমি শুনছি — যেমন, মধু আছে নাকি, দাম কত, বা ডেলিভারি চার্জ কত?', false, 'greeting-reply');
     }
     /* ট্র্যাকিং */
     if(/(ট্র্যাক|অর্ডার.*(কোথায়|কবে|পৌঁছা|আসবে|পাব)|পার্সেল.*কোথায়|কুরিয়ার.*কোথায়)/.test(t)){
@@ -4840,7 +4840,7 @@ if(typeof module !== 'undefined') module.exports = FZ;
       return finish('দুঃখিত, ' + found.wanted[0] + ' এই মুহূর্তে আমাদের দোকানে নেই। আমাদের কাছে সুন্দরবনের খাঁটি মধু আছে। ' + FACTS.honeyPrices, true, naKeys[found.wanted[0]] || 'honey-price');
     }
     /* বুঝতে না পারলে */
-    return finish('দুঃখিত, ঠিক বুঝতে পারলাম না। আপনি জিজ্ঞেস করতে পারেন — মধুর দাম, ডেলিভারি চার্জ, ক্যাশ অন ডেলিভারি, অর্ডার কীভাবে করব, বা মধু খাঁটি কিনা। সরাসরি কথা বলতে WhatsApp ০১৪০০-৭৭৮৪৮২ নম্বরে মেসেজ করুন।', false, 'unknown');
+    return finish('দুঃখিত, আমি ঠিক বুঝতে পারলাম না। অনুগ্রহ করে আরেকবার ধীরে বলবেন? আপনি জিজ্ঞেস করতে পারেন — মধুর দাম, ডেলিভারি চার্জ, ক্যাশ অন ডেলিভারি, অর্ডার কীভাবে করব, বা মধু খাঁটি কিনা। সরাসরি কথা বলতে WhatsApp ০১৪০০-৭৭৮৪৮২ নম্বরে মেসেজ করুন।', false, 'unknown');
   }
 
   /* ---------- শোনা (Speech Recognition) ---------- */
@@ -4853,9 +4853,20 @@ if(typeof module !== 'undefined') module.exports = FZ;
     rec = new SR();
     rec.lang = 'bn-BD';
     rec.interimResults = true;
-    rec.continuous = false;
+    rec.continuous = true; /* ধৈর্য ধরে শোনা: কথা শেষ না হওয়া পর্যন্ত অপেক্ষা */
     rec.maxAlternatives = 1;
     var finalText = '';
+    var silenceTimer = null, answered = false;
+    function finishListening(){
+      if(answered) return;
+      var q = finalText.trim();
+      if(!q) return;
+      answered = true;
+      clearTimeout(silenceTimer);
+      try{ rec.stop(); }catch(e){}
+      finalText = '';
+      if(sessionOn && !speaking){ noSpeechCount = 0; answer(q); }
+    }
     rec.onstart = function(){
       listening = true;
       setStatus('🎧 শুনছি... বলুন', true);
@@ -4867,6 +4878,9 @@ if(typeof module !== 'undefined') module.exports = FZ;
         else interim += ev.results[i][0].transcript;
       }
       setStatus('🎧 ' + (finalText || interim || 'শুনছি...'), true);
+      /* কাস্টমার থামলে ২.২ সেকেন্ড অপেক্ষা — মাঝপথে কথা কেটে দেওয়া হবে না */
+      clearTimeout(silenceTimer);
+      if(finalText.trim()) silenceTimer = setTimeout(finishListening, 2200);
     };
     rec.onerror = function(ev){
       listening = false;
@@ -4892,10 +4906,11 @@ if(typeof module !== 'undefined') module.exports = FZ;
       recActive = false;
       listening = false;
       if(!sessionOn) return;
+      clearTimeout(silenceTimer);
       var q = finalText.trim();
       finalText = '';
-      if(q && !speaking){ noSpeechCount = 0; answer(q); }
-      else if(!speaking){ setTimeout(listen, 250); }
+      if(q && !answered && !speaking){ answered = true; noSpeechCount = 0; answer(q); }
+      else if(!speaking && !answered){ setTimeout(listen, 250); }
     };
     recActive = true;
     try{ rec.start(); }catch(e){ listening = false; recActive = false; }
@@ -4915,13 +4930,13 @@ if(typeof module !== 'undefined') module.exports = FZ;
       secondsLeft--;
       timerEl.textContent = bnNum(Math.max(0, secondsLeft));
       if(secondsLeft <= 0){
-        var bye = 'সময় শেষ, আজ এখানেই রাখি। আবার দরকার হলে মাইক বাটনে চাপ দেবেন। ধন্যবাদ!';
+        var bye = 'সময় শেষ হয়ে গেছে, আজ এখানেই রাখি। আবার দরকার হলে মাইক বাটনে চাপ দেবেন। অনেক ধন্যবাদ, ভালো থাকবেন!';
         addMsg('অ্যাসিস্ট্যান্ট', bye, null, 'goodbye-timeout');
         stopSession(false);
         speak(bye, null, 'goodbye-timeout');
       }
     }, 1000);
-    var hello = 'আসসালামু আলাইকুম! খান গ্লোবাল শপে স্বাগতম। কী লাগবে বলুন।';
+    var hello = 'আসসালামু আলাইকুম! খান গ্লোবাল শপে স্বাগতম। আমি মন দিয়ে শুনছি, অনুগ্রহ করে বলুন, কী লাগবে?';
     addMsg('অ্যাসিস্ট্যান্ট', hello, null, 'greeting');
     setStatus('উত্তর দিচ্ছি...');
     speak(hello, function(){ if(sessionOn) listen(); }, 'greeting');
@@ -4943,7 +4958,7 @@ if(typeof module !== 'undefined') module.exports = FZ;
     recActive = false;
     listening = false;
     if(sayBye){
-      var bye = 'ঠিক আছে, বন্ধ করলাম। ধন্যবাদ!';
+      var bye = 'ঠিক আছে, বন্ধ করলাম। অনেক ধন্যবাদ, ভালো থাকবেন!';
       addMsg('অ্যাসিস্ট্যান্ট', bye, null, 'goodbye-stop');
       speak(bye, null, 'goodbye-stop');
     }
