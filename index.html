@@ -634,6 +634,7 @@ function escapeHtml(str){
     .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
+function stripCostFields(p){ if(p){ delete p.costPrice; delete p.cost; delete p.buyPrice; delete p.purchasePrice; delete p.supplierCost; if(Array.isArray(p.variants)) p.variants.forEach(v=>{ if(v){ delete v.costPrice; delete v.cost; } }); } return p; }
 async function pullFromCloud(){
   try{
     const [settingsSnap, productsSnap] = await Promise.all([
@@ -645,7 +646,7 @@ async function pullFromCloud(){
       const d = settingsSnap.data();
       if(d && d.json) Object.assign(merged, JSON.parse(d.json));
     }
-    merged.products = productsSnap.docs.map(d=>Object.assign({}, d.data(), {id:d.id}));
+    merged.products = productsSnap.docs.map(d=>stripCostFields(Object.assign({}, d.data(), {id:d.id})));
     const current = (function(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)||'null'); }catch(e){ return null; } })() || seedData();
     const combined = Object.assign({}, current, merged);
     __prodCache = merged.products;
@@ -682,6 +683,7 @@ function loadData(){
   try{ const raw = localStorage.getItem(LS_KEY); if(raw){ const d = JSON.parse(raw);
     if(d.settings && d.settings.orderCancelWindowMinutes===undefined) d.settings.orderCancelWindowMinutes=60;
     if(__prodCache) d.products = __prodCache; else if(!d.products) d.products = [];
+    d.products.forEach(stripCostFields);
     return d; } }catch(e){}
   const seeded = seedData(); saveData(seeded); return seeded;
 }

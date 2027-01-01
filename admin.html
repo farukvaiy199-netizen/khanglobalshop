@@ -663,7 +663,7 @@ body{background:linear-gradient(160deg,#DDF3EA 0%,#E3F2FB 50%,#D5EBF8 100%) fixe
 <div id="backupStatus" style="font-size:12px; color:var(--ink-soft); margin-top:10px;"></div>
 </div>
 <div class="set-page" id="sp_suppliers" style="display:none;">
-<div class="form-group" style="background:var(--accent-tint); padding:10px 12px; border-radius:8px; font-size:12px; color:var(--ink-soft); line-height:1.7;">ℹ️ সাপ্লায়ারের API বসিয়ে বা তাদের JSON/CSV ফাইল দিয়ে একসাথে অনেক পণ্য আনা যায়। নতুন পণ্য শুরুতে <b>নিষ্ক্রিয়</b> থাকে, দেখে নিয়ে একবারে সক্রিয় করবেন। সাপ্লায়ারের দাম ডেটাবেসে সংরক্ষণ হয় না (শুধু আপনার বিক্রয়মূল্য), তাই গ্রাহক কিনতে পারবে না।<br>⚠️ সাপ্লায়ারের API ব্রাউজার থেকে না ধরলে (CORS), "JSON পেস্ট" বা "ফাইল" দিয়ে আনুন। <b>৩০০টির বেশি পণ্য একসাথে সাইটে রাখলে</b> সাইট ধীর হয় ও Firebase-এর ফ্রি সীমা পেরিয়ে যেতে পারে।</div>
+<div class="form-group" style="background:var(--accent-tint); padding:10px 12px; border-radius:8px; font-size:12px; color:var(--ink-soft); line-height:1.7;">ℹ️ সাপ্লায়ারের API বসিয়ে বা তাদের JSON/CSV ফাইল দিয়ে একসাথে অনেক পণ্য আনা যায়। নতুন পণ্য শুরুতে <b>নিষ্ক্রিয়</b> থাকে, দেখে নিয়ে একবারে সক্রিয় করবেন। সাপ্লায়ারের দাম (ক্রয় মূল্য) শুধু অ্যাডমিনের গোপন জায়গায় সংরক্ষণ হয়, পণ্যের ডেটা বা ওয়েবসাইটে কখনো যায় না — গ্রাহক শুধু আপনার বিক্রয়মূল্য দেখবে, আর আপনি পণ্যের তালিকায় প্রতি পিসের লাভ দেখতে পাবেন।<br>⚠️ সাপ্লায়ারের API ব্রাউজার থেকে না ধরলে (CORS), "JSON পেস্ট" বা "ফাইল" দিয়ে আনুন। <b>৩০০টির বেশি পণ্য একসাথে সাইটে রাখলে</b> সাইট ধীর হয় ও Firebase-এর ফ্রি সীমা পেরিয়ে যেতে পারে।</div>
 <div class="form-group"><label>সাপ্লায়ার প্রোফাইল</label><select id="supProfile" onchange="supLoadProfile()"></select></div>
 <div class="form-group"><label>সাপ্লায়ারের নাম</label><input id="supName" placeholder="যেমন: ABC Dropship"></div>
 <div class="form-group"><label>API URL (পণ্যের তালিকার লিংক)</label><input id="supUrl" placeholder="https://api.supplier.com/v1/products"></div>
@@ -753,7 +753,9 @@ body{background:linear-gradient(160deg,#DDF3EA 0%,#E3F2FB 50%,#D5EBF8 100%) fixe
       <select id="pmCategory"><option>ইলেকট্রনিক্স</option><option>ফ্যাশন</option><option>হোম ও লিভিং</option><option>বিউটি</option><option>মুদি</option><option>খেলনা</option></select>
     </div>
     <div class="form-group"><label>ইমোজি/আইকন (ছবি না দিলে এটি দেখাবে)</label><input id="pmEmoji" placeholder="👕 📱 👟 ইত্যাদি"></div>
-    <div class="form-group"><label>দাম (৳)</label><input id="pmPrice" type="number"></div>
+    <div class="form-group"><label>বিক্রয় মূল্য (৳) — ওয়েবসাইটে এই দাম দেখাবে</label><input id="pmPrice" type="number" min="0" oninput="pmProfitPreview()"></div>
+    <div class="form-group"><label>ক্রয় মূল্য (৳) — শুধু অ্যাডমিনে, ওয়েবসাইটে যাবে না</label><input id="pmCostPrice" type="number" min="0" placeholder="যেমন: ৬৯৭" oninput="pmProfitPreview()"></div>
+    <div id="pmProfitPreview" style="background:var(--accent-tint); padding:10px 12px; border-radius:8px; font-size:12.5px; margin-bottom:14px; line-height:1.7;"></div>
     <div class="form-group"><label>পুরনো দাম (৳) — ছাড় দেখাতে</label><input id="pmOldPrice" type="number"></div>
     <div class="form-group"><label>স্টক পরিমাণ</label><input id="pmStock" type="number"></div>
     <div class="form-group"><label>SKU/কোড</label><input id="pmSku"></div>
@@ -1338,13 +1340,70 @@ function printInvoice(id){
 }
 
 /* ---------------- 🛍️ পণ্য (collection: products/{productId}) ---------------- */
+
+/* ================= COST_PRICE_FEATURE_V1: ক্রয় মূল্য ও লাভ (শুধু অ্যাডমিন) =================
+   ক্রয় মূল্য পণ্যের ডকুমেন্টে থাকে না — গোপন settings_secure-এ থাকে,
+   তাই ওয়েবসাইট (index.html) এটা কখনো পায় না। লাভ = বিক্রয় মূল্য − ক্রয় মূল্য। */
+function productCosts(){ if(!DB.settingsSecure) DB.settingsSecure = {}; if(!DB.settingsSecure.productCosts) DB.settingsSecure.productCosts = {}; return DB.settingsSecure.productCosts; }
+function costOf(pid, vid){
+  const e = productCosts()[pid]; if(!e) return null;
+  if(vid && e.variants && e.variants[vid] != null) return parseFloat(e.variants[vid]);
+  return e.cost != null ? parseFloat(e.cost) : null;
+}
+function profitText(price, cost){
+  if(cost == null || isNaN(cost)) return '<span style="color:var(--ink-soft);">ক্রয় মূল্য দেওয়া নেই</span>';
+  const p = (parseFloat(price) || 0) - cost;
+  const pct = cost > 0 ? ' (' + Math.round(p / cost * 100) + '%)' : '';
+  const color = p >= 0 ? 'var(--primary)' : 'var(--danger)';
+  return '<b style="color:' + color + ';">৳' + p.toLocaleString() + pct + '</b>';
+}
+function productProfitCell(p){
+  const vs = Array.isArray(p.variants) ? p.variants : [];
+  if(vs.length){
+    const profits = vs.map(v=>{ const c = costOf(p.id, v.id); return c == null ? null : (parseFloat(v.price) || 0) - c; }).filter(x=>x != null);
+    if(!profits.length) return profitText(p.price, null);
+    const lo = Math.min(...profits), hi = Math.max(...profits);
+    return '<b style="color:' + (lo >= 0 ? 'var(--primary)' : 'var(--danger)') + ';">৳' + lo.toLocaleString() + (hi !== lo ? '–৳' + hi.toLocaleString() : '') + '</b><div style="font-size:11px; color:var(--ink-soft);">অপশন অনুযায়ী</div>';
+  }
+  return profitText(p.price, costOf(p.id));
+}
+function productCostCell(p){
+  const vs = Array.isArray(p.variants) ? p.variants : [];
+  if(vs.length){
+    const costs = vs.map(v=>costOf(p.id, v.id)).filter(x=>x != null);
+    if(costs.length){ const lo = Math.min(...costs), hi = Math.max(...costs); return '৳' + lo.toLocaleString() + (hi !== lo ? '–৳' + hi.toLocaleString() : ''); }
+  }
+  const c = costOf(p.id);
+  return c == null ? '<span style="color:var(--ink-soft);">—</span>' : '৳' + c.toLocaleString();
+}
+function pmProfitPreview(){
+  const el = document.getElementById('pmProfitPreview'); if(!el) return;
+  const price = parseFloat(document.getElementById('pmPrice').value);
+  const costRaw = document.getElementById('pmCostPrice').value;
+  const cost = costRaw === '' ? null : parseFloat(costRaw);
+  if(cost == null || isNaN(cost)){ el.innerHTML = 'ক্রয় মূল্য দিলে প্রতি পিসে লাভ এখানে দেখাবে। এই দাম শুধু অ্যাডমিনে থাকবে, ওয়েবসাইটে যাবে না।'; return; }
+  if(!(price > 0)){ el.innerHTML = 'বিক্রয় মূল্য দিলে লাভ হিসাব হবে।'; return; }
+  el.innerHTML = '💰 প্রতি পিসে লাভ: ' + profitText(price, cost) + ' <span style="color:var(--ink-soft);">(বিক্রয় ৳' + price.toLocaleString() + ' − ক্রয় ৳' + cost.toLocaleString() + ')</span>';
+}
+async function saveProductCost(pid, baseCost, variantCosts){
+  const all = productCosts();
+  const vc = {};
+  Object.entries(variantCosts || {}).forEach(([k, v])=>{ const n = parseFloat(v); if(n >= 0 && v !== '' && v != null) vc[k] = n; });
+  let base = (baseCost === '' || baseCost == null) ? null : parseFloat(baseCost);
+  if(base == null && Object.keys(vc).length) base = Math.min(...Object.values(vc));
+  if(base == null && !Object.keys(vc).length){ if(all[pid]){ delete all[pid]; return persistSettingsSecure(); } return true; }
+  all[pid] = { cost: base, variants: vc, updatedAt: new Date().toISOString() };
+  return persistSettingsSecure();
+}
+function costForOrderItem(it){ return it && it.pid ? costOf(it.pid, it.vid || '') : null; }
+
 async function renderAdminProducts(){
   const q = (document.getElementById('adminProdSearch').value||'').toLowerCase();
   let list = DB.products.slice();
   if(q) list = list.filter(p=>p.name.toLowerCase().includes(q));
   const table = document.getElementById('adminProductsTable');
-  table.innerHTML = `<tr><th>পণ্য</th><th>বিভাগ</th><th>দাম</th><th>স্টক</th><th>স্ট্যাটাস</th><th>একশন</th></tr>
-    ${list.map(p=>`<tr><td style="display:flex; align-items:center; gap:8px;">${p.image?`<img src="${p.image}" style="width:30px; height:30px; object-fit:cover; border-radius:6px; flex-shrink:0;">`:`<span style="font-size:18px;">${p.emoji}</span>`} ${escapeHtml(p.name)}</td><td>${escapeHtml(p.category)}</td><td>৳${p.price}</td><td>${p.stock}</td>
+  table.innerHTML = `<tr><th>পণ্য</th><th>বিভাগ</th><th>বিক্রয় মূল্য</th><th>ক্রয় মূল্য</th><th>লাভ/পিস</th><th>স্টক</th><th>স্ট্যাটাস</th><th>একশন</th></tr>
+    ${list.map(p=>`<tr><td style="display:flex; align-items:center; gap:8px;">${p.image?`<img src="${p.image}" style="width:30px; height:30px; object-fit:cover; border-radius:6px; flex-shrink:0;">`:`<span style="font-size:18px;">${p.emoji}</span>`} ${escapeHtml(p.name)}</td><td>${escapeHtml(p.category)}</td><td>৳${p.price}</td><td>${productCostCell(p)}</td><td>${productProfitCell(p)}</td><td>${p.stock}</td>
       <td><span class="status-pill ${p.status==='active'?'delivered':'cancelled'}">${p.status==='active'?'সক্রিয়':'নিষ্ক্রিয়'}</span></td>
       <td><button class="mini-btn primary" onclick="openProductModal('${p.id}')">এডিট</button> <button class="mini-btn danger" onclick="deleteProduct('${p.id}')">মুছুন</button></td>
     </tr>`).join('')}`;
@@ -1372,6 +1431,8 @@ function openProductModal(id){
     document.getElementById('pmCategory').value = p.category;
     document.getElementById('pmEmoji').value = p.emoji;
     document.getElementById('pmPrice').value = p.price;
+    document.getElementById('pmCostPrice').value = (costOf(id) == null ? '' : costOf(id));
+    pmProfitPreview();
     document.getElementById('pmOldPrice').value = p.oldPrice||'';
     document.getElementById('pmStock').value = p.stock;
     document.getElementById('pmSku').value = p.sku;
@@ -1381,8 +1442,9 @@ function openProductModal(id){
     setPmImagePreview(pmImageData);
   }else{
     document.getElementById('pmTitle').textContent = 'নতুন পণ্য';
-    ['pmName','pmEmoji','pmPrice','pmOldPrice','pmStock','pmSku','pmDesc'].forEach(f=>document.getElementById(f).value='');
+    ['pmName','pmEmoji','pmPrice','pmCostPrice','pmOldPrice','pmStock','pmSku','pmDesc'].forEach(f=>document.getElementById(f).value='');
     document.getElementById('pmStatus').value = 'active';
+    pmProfitPreview();
     pmImageData = '';
     setPmImagePreview('');
   }
@@ -1422,6 +1484,7 @@ async function deleteProduct(id){
   try{
     await fireDb.doc(`${PRODUCTS_COL}/${id}`).delete();
   }catch(e){ toast('⚠️ মুছে ফেলা যায়নি'); return; }
+  try{ const all = productCosts(); if(all[id]){ delete all[id]; await persistSettingsSecure(); } }catch(e){}
   await loadCoreData();
   renderAdminProducts();
   renderAdminDashboard();
@@ -2432,11 +2495,13 @@ async function renderSales(){
   const delivered = valid.filter(o=>o.status === 'delivered').reduce((s,o)=>s + (o.total||0), 0);
   const cancelled = inRange.length - valid.length;
   const avg = valid.length ? total / valid.length : 0;
+  let periodProfit = 0, profitKnownQty = 0, profitTotalQty = 0;
+  valid.forEach(o=>(o.items||[]).forEach(it=>{ profitTotalQty += (it.qty||0); const cst = costForOrderItem(it); if(cst != null){ periodProfit += (it.qty||0) * ((it.price||0) - cst); profitKnownQty += (it.qty||0); } }));
   const cardHtml = (cls, v, l) => '<div class="kpi-card"><div class="kic ' + cls + '"></div><div class="value">' + v + '</div><div class="label">' + l + '</div></div>';
   document.getElementById('salesKpis').innerHTML =
     '<div class="kpi-card accent"><div class="label">মোট বিক্রি (বাতিল বাদে)</div><div class="value">' + taka(total) + '</div></div>' +
     cardHtml('c-prod', taka(delivered), 'ডেলিভারড আয়') + cardHtml('c-ord', valid.length, 'অর্ডার সংখ্যা') +
-    cardHtml('c-cus', taka(avg), 'গড় অর্ডার মূল্য') + cardHtml('c-low', inRange.length ? Math.round(cancelled / inRange.length * 100) + '%' : '০%', 'বাতিলের হার');
+    cardHtml('c-cus', taka(avg), 'গড় অর্ডার মূল্য') + cardHtml('c-prod', taka(periodProfit), 'আনুমানিক লাভ (ক্রয় মূল্য জানা ' + profitKnownQty + '/' + profitTotalQty + ' পিসে)') + cardHtml('c-low', inRange.length ? Math.round(cancelled / inRange.length * 100) + '%' : '০%', 'বাতিলের হার');
   const per = {};
   for(let i = days - 1; i >= 0; i--) per[bdDateStr(i)] = { amt:0, n:0 };
   valid.forEach(o=>{ if(per[o.date]){ per[o.date].amt += (o.total||0); per[o.date].n++; } });
@@ -2447,10 +2512,10 @@ async function renderSales(){
     return '<div class="vis-col"><div class="vis-num">' + (a ? short(a) : '') + '</div><div class="vis-bar" style="height:' + (a ? h : 3) + 'px;' + (a ? '' : 'opacity:.25;') + '"></div><div class="vis-lbl">' + (days <= 7 ? d.slice(5) : d.slice(8)) + '</div><div class="vis-view">' + (per[d].n || '') + '</div></div>';
   }).join('') + '</div>';
   const prod = {};
-  valid.forEach(o=>(o.items||[]).forEach(it=>{ const k = it.name || it.pid; if(!prod[k]) prod[k] = { qty:0, amt:0 }; prod[k].qty += (it.qty||0); prod[k].amt += (it.qty||0) * (it.price||0); }));
+  valid.forEach(o=>(o.items||[]).forEach(it=>{ const k = it.name || it.pid; if(!prod[k]) prod[k] = { qty:0, amt:0, profit:0, profitQty:0 }; prod[k].qty += (it.qty||0); prod[k].amt += (it.qty||0) * (it.price||0); const cst = costForOrderItem(it); if(cst != null){ prod[k].profit += (it.qty||0) * ((it.price||0) - cst); prod[k].profitQty += (it.qty||0); } }));
   const top = Object.entries(prod).sort((a,b)=>b[1].qty - a[1].qty).slice(0, 8);
   document.getElementById('salesTop').innerHTML = top.length ? top.map(([n, v], i)=>
-    '<div class="acct-row" style="cursor:default;"><div class="acct-av">' + (i + 1) + '</div><div class="acct-tx"><b>' + escapeHtml(n) + '</b><span>' + v.qty + 'টি বিক্রি</span></div><div class="acct-meta" style="font-size:13px; font-weight:800; color:var(--primary);">' + taka(v.amt) + '</div></div>').join('')
+    '<div class="acct-row" style="cursor:default;"><div class="acct-av">' + (i + 1) + '</div><div class="acct-tx"><b>' + escapeHtml(n) + '</b><span>' + v.qty + 'টি বিক্রি' + (v.profitQty ? ' • লাভ ' + taka(v.profit) : ' • ক্রয় মূল্য দেওয়া নেই') + '</span></div><div class="acct-meta" style="font-size:13px; font-weight:800; color:var(--primary);">' + taka(v.amt) + '</div></div>').join('')
     : '<div style="text-align:center; color:var(--ink-soft); font-size:13px; padding:16px;">এই সময়ে কোনো বিক্রি নেই</div>';
   const todayStr = bdDateStr(0);
   const todayPay = {bkash:0,nagad:0,cod:0};
@@ -3104,10 +3169,11 @@ printInvoice = async function(id){
 Object.assign(SET_PAGES, { suppliers:{t:'সাপ্লায়ার API ও পণ্য ইমপোর্ট', save:false}, automation:{t:'অটোমেশন API (কপি করুন)', save:false} });
 let supItems = [], supPaths = [], supBatchIds = [], supSavedMap = null;
 const supEl = id => document.getElementById(id);
-const SUP_FIELDS = [['name','পণ্যের নাম *'],['price','সাপ্লায়ারের দাম *'],['sku','SKU / আইডি *'],['image','ছবির লিংক'],['stock','স্টক'],['desc','বিবরণ'],['category','বিভাগ']];
+const SUP_FIELDS = [['name','পণ্যের নাম *'],['price','সাপ্লায়ারের দাম / ক্রয় মূল্য *'],['sellPrice','আপনার বিক্রয় মূল্য (দিলে লাভ % বাদ)'],['sku','SKU / আইডি *'],['image','ছবির লিংক'],['stock','স্টক'],['desc','বিবরণ'],['category','বিভাগ']];
 const SUP_GUESS = {
   name:['name','title','productname','itemname','producttitle','nameen','productnameen'],
-  price:['price','sellingprice','saleprice','sellprice','unitprice','wholesaleprice','dealerprice','resellprice','cost','costprice'],
+  price:['costprice','cost','wholesaleprice','dealerprice','price','unitprice','resellprice'],
+  sellPrice:['sellingprice','sellprice','saleprice','retailprice','mrp'],
   image:['image','imageurl','thumbnail','thumb','photo','picture','img','mainimage','featuredimage','bigimage','productimage','images0','images0url','images0src','image0'],
   stock:['stock','quantity','qty','stockquantity','inventory','available','stockqty','warehouseinventorynum','inventorynum','totalinventory'],
   sku:['sku','productid','itemid','id','code','productcode','skuid'],
@@ -3295,8 +3361,9 @@ function supRenderPreview(){
   const c = supCfg(), box = supEl('supPreview'); if(!box) return;
   box.innerHTML = supItems.slice(0, 5).map(it=>{
     const name = supClean(supGet(it, c.map.name), 70), cost = supNum(supGet(it, c.map.price)), img = supImg(supGet(it, c.map.image));
-    const pr = cost > 0 ? supPrice(cost, c) : null;
-    return '<div class="acct-row" style="cursor:default;"><div class="acct-av" style="border-radius:10px;">' + (img ? '<img src="' + escapeHtml(img) + '" alt="">' : '📦') + '</div><div class="acct-tx"><b>' + escapeHtml(name || '(নাম নেই)') + '</b><span>সাপ্লায়ার: ' + (cost > 0 ? cost + (c.rate !== 1 ? ' ×' + c.rate : '') : '—') + ' → আপনার: <b style="color:var(--primary);">' + (pr ? '৳' + pr.price : '—') + '</b>' + (pr && pr.oldPrice ? ' (পুরনো ৳' + pr.oldPrice + ')' : '') + '</span></div></div>';
+    const sellExact = c.map.sellPrice ? supNum(supGet(it, c.map.sellPrice)) : NaN;
+    const pr = cost > 0 ? (sellExact > 0 ? { price: Math.round(sellExact), oldPrice: supPrice(cost, c).oldPrice } : supPrice(cost, c)) : null;
+    return '<div class="acct-row" style="cursor:default;"><div class="acct-av" style="border-radius:10px;">' + (img ? '<img src="' + escapeHtml(img) + '" alt="">' : '📦') + '</div><div class="acct-tx"><b>' + escapeHtml(name || '(নাম নেই)') + '</b><span>সাপ্লায়ার: ' + (cost > 0 ? cost + (c.rate !== 1 ? ' ×' + c.rate : '') : '—') + ' → আপনার: <b style="color:var(--primary);">' + (pr ? '৳' + pr.price : '—') + '</b>' + (pr ? ' • লাভ/পিস ' + profitText(pr.price, Math.round(cost * (c.rate || 1))) : '') + (pr && pr.oldPrice ? ' (পুরনো ৳' + pr.oldPrice + ')' : '') + '</span></div></div>';
   }).join('');
 }
 async function supRunImport(){
@@ -3307,7 +3374,7 @@ async function supRunImport(){
   const items = supItems.slice(0, c.max);
   if(DB.products.length + items.length > 500 && !confirm('সাইটে ৫০০টির বেশি পণ্য হয়ে যেতে পারে, এতে সাইট ধীর হবে ও ডেটাবেস খরচ বাড়বে। তবুও চালিয়ে যাবেন?')) return;
   if(!confirm(items.length + 'টি পণ্য ইমপোর্ট শুরু হবে। চালিয়ে যাবেন?')) return;
-  const res = supEl('supResult'); supBatchIds = [];
+  const res = supEl('supResult'); supBatchIds = []; const importedCosts = {};
   const existing = new Map(DB.products.map(p=>[p.id, p]));
   const cats = (DB.categories && DB.categories.length) ? DB.categories.map(x=>x.name) : ['ইলেকট্রনিক্স','ফ্যাশন','হোম ও লিভিং','বিউটি','মুদি','খেলনা'];
   let created = 0, updated = 0, skipped = 0, failed = 0, ops = 0, pendC = 0, pendU = 0;
@@ -3319,7 +3386,9 @@ async function supRunImport(){
     if(!name || !(cost > 0) || !skuRaw){ skipped++; continue; }
     const safe = skuRaw.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
     const id = 'sp_' + slug + '_' + (safe || supHash(skuRaw));
-    const pr = supPrice(cost, c);
+    const sellExact = c.map.sellPrice ? supNum(supGet(it, c.map.sellPrice)) : NaN;
+    const pr = sellExact > 0 ? { price: Math.round(sellExact), oldPrice: supPrice(cost, c).oldPrice } : supPrice(cost, c);
+    importedCosts[id] = Math.round(cost * (c.rate || 1));
     let stock = c.map.stock ? parseInt(supNum(supGet(it, c.map.stock))) : NaN; if(isNaN(stock) || stock < 0) stock = c.defStock;
     const ref = fireDb.doc(`${PRODUCTS_COL}/${id}`), old = existing.get(id);
     if(old){
@@ -3345,6 +3414,7 @@ async function supRunImport(){
     if(i % 10 === 0) res.textContent = 'ইমপোর্ট হচ্ছে... ' + (i + 1) + '/' + items.length;
   }
   await commit();
+  try{ const all = productCosts(); Object.entries(importedCosts).forEach(([pid, cst])=>{ all[pid] = Object.assign({}, all[pid] || {}, { cost: cst, variants: (all[pid] && all[pid].variants) || {}, updatedAt: new Date().toISOString() }); }); await persistSettingsSecure(); }catch(e){}
   await loadCoreData(); renderAdminProducts(); renderAdminDashboard();
   res.innerHTML = '✅ <b>সম্পন্ন</b><br>নতুন: <b>' + created + '</b> • আপডেট: <b>' + updated + '</b> • বাদ: <b>' + skipped + '</b>' + (failed ? ' • <span style="color:var(--danger);">ব্যর্থ: ' + failed + '</span>' : '') +
     (c.status === 'inactive' && supBatchIds.length ? '<br><button class="checkout-btn" style="margin-top:10px;" onclick="supActivateBatch()">✔️ এই ' + supBatchIds.length + 'টি নতুন পণ্য সক্রিয় করুন</button><div style="font-size:11.5px; color:var(--ink-soft); margin-top:6px;">সক্রিয় করার আগে "পণ্য" ট্যাবে গিয়ে নাম, দাম ও ছবি দেখে নিতে পারেন।</div>' : '');
@@ -3714,7 +3784,7 @@ function pmLoadExtras(p){
   pmMainCaption = (imgs.find(i=>i.url === main) || {}).caption || '';
   pmExtras = imgs.filter(i=>i.url && i.url !== main).slice(0, 3).map(i=>({ url:i.url, caption:i.caption || '' }));
   pmVarLabel = (p && p.variantLabel) || '';
-  pmVariants = (p && Array.isArray(p.variants)) ? p.variants.map(v=>({ id:v.id, name:v.name, price:v.price, oldPrice:v.oldPrice || '', stock:v.stock })) : [];
+  pmVariants = (p && Array.isArray(p.variants)) ? p.variants.map(v=>({ id:v.id, name:v.name, price:v.price, cost:(p && costOf(p.id, v.id) != null ? costOf(p.id, v.id) : ''), oldPrice:v.oldPrice || '', stock:v.stock })) : [];
   pmEl('pmMainCaption').value = pmMainCaption; pmEl('pmVarLabel').value = pmVarLabel;
   renderPmExtras(); renderPmVariants();
 }
@@ -3741,21 +3811,22 @@ function renderPmVariants(){
   pmEl('pmVarList').innerHTML = pmVariants.map((v, i)=>
     '<div style="background:#fff; border:1px solid var(--line); border-radius:10px; padding:9px; margin-bottom:8px;">' +
     '<div style="display:flex; gap:6px; margin-bottom:6px;"><input placeholder="নাম (যেমন M, ১ কেজি)" value="' + escapeHtml(v.name || '') + '" oninput="pmVariants[' + i + '].name=this.value" style="flex:1; min-width:0; border:1px solid var(--line); border-radius:8px; padding:9px; font-size:13px;"><button type="button" class="mini-btn danger" onclick="pmRemoveVar(' + i + ')">✕</button></div>' +
-    '<div style="display:flex; gap:6px;">' + pmVarNumInput(i, 'price', 'দাম ৳', v.price) + pmVarNumInput(i, 'oldPrice', 'পুরনো দাম', v.oldPrice) + pmVarNumInput(i, 'stock', 'স্টক', v.stock) + '</div></div>').join('');
+    '<div style="display:flex; gap:6px;">' + pmVarNumInput(i, 'price', 'বিক্রয় ৳', v.price) + pmVarNumInput(i, 'cost', 'ক্রয় ৳', v.cost) + pmVarNumInput(i, 'oldPrice', 'পুরনো দাম', v.oldPrice) + pmVarNumInput(i, 'stock', 'স্টক', v.stock) + '</div></div>').join('');
   pmVarSummary();
 }
 function pmVarSummary(){
   const el = pmEl('pmVarSummary'); if(!el) return;
   const ok = pmVariants.filter(v=>parseFloat(v.price) > 0);
-  el.textContent = ok.length ? 'দাম ৳' + Math.min(...ok.map(v=>parseFloat(v.price))) + ' থেকে • মোট স্টক ' + pmVariants.reduce((s, v)=>s + (parseInt(v.stock) || 0), 0) : '';
+  const profits = ok.filter(v=>parseFloat(v.cost) >= 0 && v.cost !== '' && v.cost != null).map(v=>parseFloat(v.price) - parseFloat(v.cost));
+  el.textContent = ok.length ? 'দাম ৳' + Math.min(...ok.map(v=>parseFloat(v.price))) + ' থেকে • মোট স্টক ' + pmVariants.reduce((s, v)=>s + (parseInt(v.stock) || 0), 0) + (profits.length ? ' • লাভ/পিস ৳' + Math.min(...profits).toLocaleString() + (Math.max(...profits) !== Math.min(...profits) ? '–৳' + Math.max(...profits).toLocaleString() : '') : '') : '';
 }
-function pmAddVar(){ if(pmVariants.length >= 20){ toast('সর্বোচ্চ ২০টি অপশন'); return; } pmVariants.push({ id:newVarId(), name:'', price:'', oldPrice:'', stock:'' }); renderPmVariants(); }
+function pmAddVar(){ if(pmVariants.length >= 20){ toast('সর্বোচ্চ ২০টি অপশন'); return; } pmVariants.push({ id:newVarId(), name:'', price:'', cost:'', oldPrice:'', stock:'' }); renderPmVariants(); }
 function pmRemoveVar(i){ pmVariants.splice(i, 1); renderPmVariants(); }
 function pmApplyPreset(key){
   const pr = VAR_PRESETS[key]; if(!pr) return;
   if(pmVariants.some(v=>v.name || v.price || v.stock) && !confirm('আগের অপশনগুলো মুছে নতুন তালিকা বসবে। চালিয়ে যাবেন?')) return;
   pmVarLabel = pr.label; pmEl('pmVarLabel').value = pr.label;
-  pmVariants = pr.names.map(n=>({ id:newVarId(), name:n, price:'', oldPrice:'', stock:'' }));
+  pmVariants = pr.names.map(n=>({ id:newVarId(), name:n, price:'', cost:'', oldPrice:'', stock:'' }));
   renderPmVariants();
 }
 
@@ -3789,8 +3860,8 @@ saveProduct = async function(){
   const name = pmEl('pmName').value.trim();
   if(!name){ toast('পণ্যের নাম দিন'); return; }
   // অপশন যাচাই
-  const rows = pmVariants.filter(v=>(v.name || '').trim() || v.price !== '' || v.stock !== '');
-  const variants = [], seen = new Set();
+  const rows = pmVariants.filter(v=>(v.name || '').trim() || v.price !== '' || v.stock !== '' || (v.cost !== undefined && v.cost !== ''));
+  const variants = [], seen = new Set(), variantCosts = {};
   for(const v of rows){
     const vn = (v.name || '').trim(), vp = parseFloat(v.price), vs = parseInt(v.stock);
     if(!vn){ toast('প্রতিটা অপশনের নাম দিন'); return; }
@@ -3798,13 +3869,19 @@ saveProduct = async function(){
     if(!(vp > 0)){ toast('"' + vn + '"-এর দাম দিন'); return; }
     if(isNaN(vs) || vs < 0){ toast('"' + vn + '"-এর স্টক দিন (০ বা বেশি)'); return; }
     seen.add(vn);
-    variants.push({ id: v.id || newVarId(), name: vn, price: vp, oldPrice: parseFloat(v.oldPrice) > vp ? parseFloat(v.oldPrice) : 0, stock: vs });
+    const vcost = (v.cost === '' || v.cost == null) ? null : parseFloat(v.cost);
+    if(vcost != null && (isNaN(vcost) || vcost < 0)){ toast('"' + vn + '"-এর ক্রয় মূল্য ঠিক দিন'); return; }
+    const vid = v.id || newVarId();
+    if(vcost != null) variantCosts[vid] = vcost;
+    variants.push({ id: vid, name: vn, price: vp, oldPrice: parseFloat(v.oldPrice) > vp ? parseFloat(v.oldPrice) : 0, stock: vs });
   }
   // ছবি: মূল ছবি + অতিরিক্ত
   const images = [];
   if(pmImageData) images.push({ url: pmImageData, caption: (pmMainCaption || '').trim().slice(0, 120) });
   pmExtras.filter(x=>x.url).slice(0, 3).forEach(x=>images.push({ url: x.url, caption: (x.caption || '').trim().slice(0, 120) }));
-  const data = {
+  const baseCostRaw = pmEl('pmCostPrice').value;
+  if(baseCostRaw !== '' && (isNaN(parseFloat(baseCostRaw)) || parseFloat(baseCostRaw) < 0)){ toast('ক্রয় মূল্য ঠিক দিন'); return; }
+  const data = { /* ক্রয় মূল্য এখানে নেই — গোপন settings_secure-এ যায় */
     name, category: pmEl('pmCategory').value,
     emoji: pmEl('pmEmoji').value.trim() || '📦',
     image: images.length ? images[0].url : '',
@@ -3823,10 +3900,12 @@ saveProduct = async function(){
     data.price = cheapest.price; data.oldPrice = cheapest.oldPrice || 0;
     data.stock = variants.reduce((s, v)=>s + v.stock, 0);
   }
+  const pid = id || ('p' + Date.now());
   try{
-    if(id) await fireDb.doc(`${PRODUCTS_COL}/${id}`).update(data);
-    else await fireDb.doc(`${PRODUCTS_COL}/p${Date.now()}`).set(Object.assign({}, data, { rating: 4.0 }));
+    if(id) await fireDb.doc(`${PRODUCTS_COL}/${pid}`).update(data);
+    else await fireDb.doc(`${PRODUCTS_COL}/${pid}`).set(Object.assign({}, data, { rating: 4.0 }));
   }catch(e){ toast('⚠️ সংরক্ষণ করা যায়নি'); return; }
+  if(!await saveProductCost(pid, baseCostRaw, variantCosts)) toast('⚠️ পণ্য সেভ হয়েছে, কিন্তু ক্রয় মূল্য সেভ হয়নি — আবার এডিট করে সেভ করুন');
   await loadCoreData();
   closeModal('productModal');
   renderAdminProducts();
@@ -3885,9 +3964,9 @@ redeductStockForOrder = async function(orderId){
 renderStockReport = function(){
   const table = document.getElementById('stockTable');
   const pill = n=>n === 0 ? '<span class="status-pill cancelled">স্টক শেষ</span>' : n <= 5 ? '<span class="status-pill pending">কম স্টক</span>' : '<span class="status-pill delivered">পর্যাপ্ত</span>';
-  table.innerHTML = '<tr><th>পণ্য</th><th>SKU</th><th>স্টক</th><th>স্ট্যাটাস</th></tr>' + DB.products.map(p=>{
-    let h = '<tr><td>' + (p.emoji || '') + ' ' + escapeHtml(p.name) + '</td><td>' + escapeHtml(p.sku) + '</td><td>' + p.stock + '</td><td>' + pill(p.stock) + '</td></tr>';
-    (Array.isArray(p.variants) ? p.variants : []).forEach(v=>{ h += '<tr style="background:var(--bg);"><td style="padding-left:26px; font-size:11.5px;">↳ ' + escapeHtml(p.variantLabel || 'অপশন') + ': ' + escapeHtml(v.name) + ' (৳' + v.price + ')</td><td></td><td>' + (v.stock || 0) + '</td><td>' + pill(v.stock || 0) + '</td></tr>'; });
+  table.innerHTML = '<tr><th>পণ্য</th><th>SKU</th><th>বিক্রয়</th><th>ক্রয়</th><th>লাভ/পিস</th><th>স্টক</th><th>স্ট্যাটাস</th></tr>' + DB.products.map(p=>{
+    let h = '<tr><td>' + (p.emoji || '') + ' ' + escapeHtml(p.name) + '</td><td>' + escapeHtml(p.sku) + '</td><td>৳' + p.price + '</td><td>' + productCostCell(p) + '</td><td>' + productProfitCell(p) + '</td><td>' + p.stock + '</td><td>' + pill(p.stock) + '</td></tr>';
+    (Array.isArray(p.variants) ? p.variants : []).forEach(v=>{ h += '<tr style="background:var(--bg);"><td style="padding-left:26px; font-size:11.5px;">↳ ' + escapeHtml(p.variantLabel || 'অপশন') + ': ' + escapeHtml(v.name) + '</td><td></td><td>৳' + v.price + '</td><td>' + (costOf(p.id, v.id) == null ? '—' : '৳' + costOf(p.id, v.id).toLocaleString()) + '</td><td>' + profitText(v.price, costOf(p.id, v.id)) + '</td><td>' + (v.stock || 0) + '</td><td>' + pill(v.stock || 0) + '</td></tr>'; });
     return h;
   }).join('');
 };
